@@ -1,12 +1,4 @@
 
-# ==========================================
-# MODEL WEIGHTS - DO NOT PUSH
-# ==========================================
-**/*.pt
-**/*.pth
-**/*.onnx
-**/*.engine
-**/*.tflite
 
 # ==========================================
 # TRAINING AND INFERENCE OUTPUTS - DO NOT PUSH
