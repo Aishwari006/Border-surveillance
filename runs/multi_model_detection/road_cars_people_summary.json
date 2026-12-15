@@ -1,0 +1,35 @@
+{
+    "input_video": "/workspace/test_videos/road_cars_people.mp4",
+    "models": {
+        "coco": "/workspace/models/general_detector/yolo26n.pt",
+        "license_plate": "/workspace/models/license_plate_detector/plate_best.pt"
+    },
+    "device": "0",
+    "video": {
+        "width": 1280,
+        "height": 720,
+        "fps": 24.0,
+        "total_frames": 240,
+        "processed_frames": 240,
+        "duration_seconds": 10.0
+    },
+    "statistics": {
+        "processing_time_seconds": 25.723329794000165,
+        "average_processing_fps": 9.330051821517243,
+        "total_frame_detections": 5503,
+        "class_detection_counts": {
+            "person": 1942,
+            "car": 1970,
+            "traffic light": 1076,
+            "license_plate": 228,
+            "motorcycle": 215,
+            "backpack": 1,
+            "bicycle": 71
+        }
+    },
+    "outputs": {
+        "annotated_video": "/workspace/runs/multi_model_detection/road_cars_people_combined.mp4",
+        "jsonl": "/workspace/runs/multi_model_detection/road_cars_people_detections.jsonl",
+        "csv": "/workspace/runs/multi_model_detection/road_cars_people_detections.csv"
+    }
+}

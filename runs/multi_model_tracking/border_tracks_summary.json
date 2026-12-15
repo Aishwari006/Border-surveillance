@@ -1,0 +1,372 @@
+{
+    "camera_id": "CAM_001",
+    "camera_name": "Border Test Camera",
+    "zone_config_version": 2,
+    "video": "/workspace/test_videos/border.mp4",
+    "device": "0",
+    "tracker": "bytetrack.yaml",
+    "video_metadata": {
+        "fps": 24.0,
+        "width": 1280,
+        "height": 720,
+        "total_frames": 240,
+        "processed_frames": 240
+    },
+    "statistics": {
+        "total_frame_detections": 2117,
+        "unique_tracks": 37,
+        "class_detection_counts": {
+            "person": 923,
+            "car": 184,
+            "backpack": 65,
+            "bench": 124,
+            "face": 487,
+            "handbag": 9,
+            "license_plate": 224,
+            "truck": 101
+        },
+        "associated_plate_observations": 214,
+        "processing_time_seconds": 71.60863816600002,
+        "average_processing_fps": 3.351550960145932
+    },
+    "tracks": [
+        {
+            "track_id": 1,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 229,
+            "first_timestamp": 0.0,
+            "last_timestamp": 9.541666666666666,
+            "observations": 230
+        },
+        {
+            "track_id": 2,
+            "class_name": "car",
+            "first_frame": 0,
+            "last_frame": 237,
+            "first_timestamp": 0.0,
+            "last_timestamp": 9.875,
+            "observations": 159
+        },
+        {
+            "track_id": 3,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 239,
+            "first_timestamp": 0.0,
+            "last_timestamp": 9.958333333333334,
+            "observations": 240
+        },
+        {
+            "track_id": 4,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 153,
+            "first_timestamp": 0.0,
+            "last_timestamp": 6.375,
+            "observations": 154
+        },
+        {
+            "track_id": 5,
+            "class_name": "backpack",
+            "first_frame": 0,
+            "last_frame": 67,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.7916666666666665,
+            "observations": 55
+        },
+        {
+            "track_id": 6,
+            "class_name": "bench",
+            "first_frame": 0,
+            "last_frame": 123,
+            "first_timestamp": 0.0,
+            "last_timestamp": 5.125,
+            "observations": 124
+        },
+        {
+            "track_id": 5,
+            "class_name": "handbag",
+            "first_frame": 15,
+            "last_frame": 35,
+            "first_timestamp": 0.625,
+            "last_timestamp": 1.4583333333333333,
+            "observations": 9
+        },
+        {
+            "track_id": 16,
+            "class_name": "truck",
+            "first_frame": 34,
+            "last_frame": 47,
+            "first_timestamp": 1.4166666666666667,
+            "last_timestamp": 1.9583333333333333,
+            "observations": 9
+        },
+        {
+            "track_id": 17,
+            "class_name": "person",
+            "first_frame": 36,
+            "last_frame": 239,
+            "first_timestamp": 1.5,
+            "last_timestamp": 9.958333333333334,
+            "observations": 204
+        },
+        {
+            "track_id": 16,
+            "class_name": "car",
+            "first_frame": 40,
+            "last_frame": 44,
+            "first_timestamp": 1.6666666666666667,
+            "last_timestamp": 1.8333333333333333,
+            "observations": 5
+        },
+        {
+            "track_id": 2,
+            "class_name": "truck",
+            "first_frame": 40,
+            "last_frame": 239,
+            "first_timestamp": 1.6666666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 67
+        },
+        {
+            "track_id": 20,
+            "class_name": "car",
+            "first_frame": 50,
+            "last_frame": 50,
+            "first_timestamp": 2.0833333333333335,
+            "last_timestamp": 2.0833333333333335,
+            "observations": 1
+        },
+        {
+            "track_id": 20,
+            "class_name": "truck",
+            "first_frame": 51,
+            "last_frame": 51,
+            "first_timestamp": 2.125,
+            "last_timestamp": 2.125,
+            "observations": 1
+        },
+        {
+            "track_id": 24,
+            "class_name": "car",
+            "first_frame": 67,
+            "last_frame": 67,
+            "first_timestamp": 2.7916666666666665,
+            "last_timestamp": 2.7916666666666665,
+            "observations": 1
+        },
+        {
+            "track_id": 24,
+            "class_name": "truck",
+            "first_frame": 68,
+            "last_frame": 68,
+            "first_timestamp": 2.8333333333333335,
+            "last_timestamp": 2.8333333333333335,
+            "observations": 1
+        },
+        {
+            "track_id": 25,
+            "class_name": "car",
+            "first_frame": 72,
+            "last_frame": 72,
+            "first_timestamp": 3.0,
+            "last_timestamp": 3.0,
+            "observations": 1
+        },
+        {
+            "track_id": 27,
+            "class_name": "car",
+            "first_frame": 77,
+            "last_frame": 79,
+            "first_timestamp": 3.2083333333333335,
+            "last_timestamp": 3.2916666666666665,
+            "observations": 3
+        },
+        {
+            "track_id": 28,
+            "class_name": "backpack",
+            "first_frame": 77,
+            "last_frame": 86,
+            "first_timestamp": 3.2083333333333335,
+            "last_timestamp": 3.5833333333333335,
+            "observations": 10
+        },
+        {
+            "track_id": 30,
+            "class_name": "truck",
+            "first_frame": 83,
+            "last_frame": 83,
+            "first_timestamp": 3.4583333333333335,
+            "last_timestamp": 3.4583333333333335,
+            "observations": 1
+        },
+        {
+            "track_id": 30,
+            "class_name": "car",
+            "first_frame": 84,
+            "last_frame": 86,
+            "first_timestamp": 3.5,
+            "last_timestamp": 3.5833333333333335,
+            "observations": 3
+        },
+        {
+            "track_id": 32,
+            "class_name": "car",
+            "first_frame": 90,
+            "last_frame": 97,
+            "first_timestamp": 3.75,
+            "last_timestamp": 4.041666666666667,
+            "observations": 8
+        },
+        {
+            "track_id": 33,
+            "class_name": "truck",
+            "first_frame": 101,
+            "last_frame": 104,
+            "first_timestamp": 4.208333333333333,
+            "last_timestamp": 4.333333333333333,
+            "observations": 4
+        },
+        {
+            "track_id": 35,
+            "class_name": "truck",
+            "first_frame": 114,
+            "last_frame": 117,
+            "first_timestamp": 4.75,
+            "last_timestamp": 4.875,
+            "observations": 4
+        },
+        {
+            "track_id": 36,
+            "class_name": "truck",
+            "first_frame": 123,
+            "last_frame": 124,
+            "first_timestamp": 5.125,
+            "last_timestamp": 5.166666666666667,
+            "observations": 2
+        },
+        {
+            "track_id": 40,
+            "class_name": "truck",
+            "first_frame": 131,
+            "last_frame": 131,
+            "first_timestamp": 5.458333333333333,
+            "last_timestamp": 5.458333333333333,
+            "observations": 1
+        },
+        {
+            "track_id": 41,
+            "class_name": "truck",
+            "first_frame": 139,
+            "last_frame": 139,
+            "first_timestamp": 5.791666666666667,
+            "last_timestamp": 5.791666666666667,
+            "observations": 1
+        },
+        {
+            "track_id": 45,
+            "class_name": "truck",
+            "first_frame": 142,
+            "last_frame": 142,
+            "first_timestamp": 5.916666666666667,
+            "last_timestamp": 5.916666666666667,
+            "observations": 1
+        },
+        {
+            "track_id": 47,
+            "class_name": "person",
+            "first_frame": 154,
+            "last_frame": 239,
+            "first_timestamp": 6.416666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 86
+        },
+        {
+            "track_id": 50,
+            "class_name": "truck",
+            "first_frame": 157,
+            "last_frame": 159,
+            "first_timestamp": 6.541666666666667,
+            "last_timestamp": 6.625,
+            "observations": 3
+        },
+        {
+            "track_id": 50,
+            "class_name": "car",
+            "first_frame": 160,
+            "last_frame": 160,
+            "first_timestamp": 6.666666666666667,
+            "last_timestamp": 6.666666666666667,
+            "observations": 1
+        },
+        {
+            "track_id": 51,
+            "class_name": "truck",
+            "first_frame": 181,
+            "last_frame": 182,
+            "first_timestamp": 7.541666666666667,
+            "last_timestamp": 7.583333333333333,
+            "observations": 2
+        },
+        {
+            "track_id": 52,
+            "class_name": "person",
+            "first_frame": 194,
+            "last_frame": 237,
+            "first_timestamp": 8.083333333333334,
+            "last_timestamp": 9.875,
+            "observations": 5
+        },
+        {
+            "track_id": 53,
+            "class_name": "truck",
+            "first_frame": 204,
+            "last_frame": 204,
+            "first_timestamp": 8.5,
+            "last_timestamp": 8.5,
+            "observations": 1
+        },
+        {
+            "track_id": 56,
+            "class_name": "person",
+            "first_frame": 208,
+            "last_frame": 211,
+            "first_timestamp": 8.666666666666666,
+            "last_timestamp": 8.791666666666666,
+            "observations": 4
+        },
+        {
+            "track_id": 59,
+            "class_name": "truck",
+            "first_frame": 226,
+            "last_frame": 227,
+            "first_timestamp": 9.416666666666666,
+            "last_timestamp": 9.458333333333334,
+            "observations": 2
+        },
+        {
+            "track_id": 59,
+            "class_name": "car",
+            "first_frame": 228,
+            "last_frame": 229,
+            "first_timestamp": 9.5,
+            "last_timestamp": 9.541666666666666,
+            "observations": 2
+        },
+        {
+            "track_id": 61,
+            "class_name": "truck",
+            "first_frame": 234,
+            "last_frame": 234,
+            "first_timestamp": 9.75,
+            "last_timestamp": 9.75,
+            "observations": 1
+        }
+    ],
+    "outputs": {
+        "video": "/workspace/runs/multi_model_tracking/border_tracked.mp4",
+        "jsonl": "/workspace/runs/multi_model_tracking/border_tracking.jsonl",
+        "csv": "/workspace/runs/multi_model_tracking/border_tracking.csv"
+    }
+}

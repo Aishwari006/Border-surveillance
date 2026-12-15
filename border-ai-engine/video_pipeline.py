@@ -1,14 +1,21 @@
 import csv
 import json
 import time
+import warnings
 from collections import Counter
-from face_detection import detect_faces
 
 import cv2
+
+from camera_registry import CameraRegistry
+from face_detection import detect_faces
+from zone_manager import ZoneManager
+from zone_visualization import draw_zones
 
 from config import (
     VIDEO_PATH,
     OUTPUT_DIR,
+    CAMERA_CONFIG_DIR,
+    CAMERA_ID,
     COCO_CONF,
     PLATE_CONF,
     IOU_THRESHOLD,
@@ -32,7 +39,39 @@ from tracking import (
 from visualization import draw_detections
 
 
-def process_video(coco_model, plate_model, face_model,ocr):
+def _load_camera_configuration(frame_width, frame_height):
+    registry = CameraRegistry(CAMERA_CONFIG_DIR)
+    camera = registry.get_camera(CAMERA_ID)
+
+    if camera is None:
+        raise RuntimeError(
+            f"Camera {CAMERA_ID} is not registered. "
+            "Run camera_zone_editor.py first to register the camera "
+            "and configure its zones."
+        )
+
+    if not camera.get("enabled", True):
+        raise RuntimeError(f"Camera {CAMERA_ID} is disabled in the registry.")
+
+    registered_ratio = (
+        camera["frame_width"] / camera["frame_height"]
+    )
+    current_ratio = frame_width / frame_height
+
+    if abs(registered_ratio - current_ratio) > 0.01:
+        raise ValueError(
+            f"Video aspect ratio ({frame_width}x{frame_height}) does not match "
+            f"the registered calibration for {CAMERA_ID} "
+            f"({camera['frame_width']}x{camera['frame_height']}). "
+            "Recalibrate the zones or select the correct camera_id."
+        )
+
+    zone_manager = ZoneManager(CAMERA_CONFIG_DIR)
+    zone_config = zone_manager.get_config(CAMERA_ID)
+    return camera, zone_config
+
+
+def process_video(coco_model, plate_model, face_model, ocr):
     if not VIDEO_PATH.is_file():
         raise FileNotFoundError(f"Video not found: {VIDEO_PATH}")
 
@@ -49,6 +88,18 @@ def process_video(coco_model, plate_model, face_model,ocr):
     if fps <= 0 or width <= 0 or height <= 0:
         cap.release()
         raise RuntimeError("Invalid video metadata.")
+
+    camera, zone_config = _load_camera_configuration(width, height)
+    zones = [
+        zone for zone in zone_config["zones"]
+        if zone.get("enabled", True)
+    ]
+
+    print(f"Camera: {camera['camera_id']} - {camera['name']}")
+    print(f"Loaded camera zones: {len(zones)}")
+    print(f"Zone configuration version: {zone_config['config_version']}")
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     output_video = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracked.mp4"
     output_jsonl = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracking.jsonl"
@@ -76,6 +127,7 @@ def process_video(coco_model, plate_model, face_model,ocr):
     start_time = time.perf_counter()
 
     csv_fields = [
+        "camera_id",
         "frame_index",
         "timestamp_sec",
         "class_name",
@@ -111,7 +163,8 @@ def process_video(coco_model, plate_model, face_model,ocr):
 
                 timestamp = current_frame / fps
 
-                # COCO model + ByteTrack
+                # General COCO detection + ByteTrack. TRACK_CLASS_IDS is None
+                # by default, so all 80 COCO classes are available to zones.
                 coco_result = coco_model.track(
                     source=frame,
                     persist=True,
@@ -126,7 +179,7 @@ def process_video(coco_model, plate_model, face_model,ocr):
 
                 objects = extract_tracked_objects(coco_result)
 
-                # License plate detection
+                # Custom license plate detection
                 plate_result = plate_model.predict(
                     source=frame,
                     conf=PLATE_CONF,
@@ -139,43 +192,41 @@ def process_video(coco_model, plate_model, face_model,ocr):
                 plates = extract_plate_detections(plate_result)
 
                 # Face detection
-                faces = detect_faces(
-                    face_model,
-                    frame
-                )
+                faces = detect_faces(face_model, frame)
 
-                # PaddleOCR recognition
+                # OCR on detected plate crops
                 plates = recognize_detected_plates(frame, plates, ocr)
 
-                # Vehicle-plate association
+                # Associate plate observations with tracked vehicles
                 plates = associate_plates_with_vehicles(plates, objects)
 
-                # Track history
+                # Update object trajectory history
                 update_track_history(objects, current_frame, timestamp)
 
-                # Draw output
+                # Draw saved camera zones first, then detections on top.
+                annotated = draw_zones(frame.copy(), zones)
                 annotated = draw_detections(
-                    frame.copy(),
+                    annotated,
                     objects,
                     plates,
                     faces
                 )
                 writer.write(annotated)
 
-                # Statistics
                 all_detections = objects + plates + faces
 
                 for item in all_detections:
                     class_counts[item["class_name"]] += 1
 
                     if item["source_model"] == "license_plate":
-                        if item["vehicle_track_id"] is not None:
+                        if item.get("vehicle_track_id") is not None:
                             matched_plates += 1
 
                 total_detections += len(all_detections)
 
-                # JSONL output
                 frame_record = {
+                    "camera_id": CAMERA_ID,
+                    "zone_config_version": zone_config["config_version"],
                     "frame_index": current_frame,
                     "timestamp_sec": timestamp,
                     "tracked_objects": objects,
@@ -185,11 +236,11 @@ def process_video(coco_model, plate_model, face_model,ocr):
 
                 jf.write(json.dumps(frame_record) + "\n")
 
-                # CSV output
                 for item in all_detections:
                     x1, y1, x2, y2 = item["bbox_xyxy"]
 
                     csv_writer.writerow({
+                        "camera_id": CAMERA_ID,
                         "frame_index": current_frame,
                         "timestamp_sec": timestamp,
                         "class_name": item["class_name"],
@@ -222,12 +273,14 @@ def process_video(coco_model, plate_model, face_model,ocr):
         cap.release()
         writer.release()
 
-    # Save track summary
     elapsed = time.perf_counter() - start_time
     average_fps = processed_frames / max(elapsed, 1e-9)
     track_records = list(track_registry.values())
 
     summary = {
+        "camera_id": CAMERA_ID,
+        "camera_name": camera["name"],
+        "zone_config_version": zone_config["config_version"],
         "video": str(VIDEO_PATH),
         "device": str(DEVICE),
         "tracker": TRACKER,
@@ -254,12 +307,13 @@ def process_video(coco_model, plate_model, face_model,ocr):
         }
     }
 
-    with output_summary.open("w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=4)
+    with output_summary.open("w", encoding="utf-8") as file:
+        json.dump(summary, file, indent=4)
 
     print("\n" + "=" * 55)
     print("OBJECT TRACKING COMPLETED")
     print("=" * 55)
+    print("Camera:", CAMERA_ID)
     print("Processed frames:", processed_frames)
     print("Unique tracks:", len(track_records))
     print("Total frame detections:", total_detections)
