@@ -3,413 +3,311 @@
     "device": "cpu",
     "tracker": "bytetrack.yaml",
     "video_metadata": {
-        "fps": 30.0,
-        "width": 468,
-        "height": 784,
-        "total_frames": 594,
-        "processed_frames": 594
+        "fps": 24.0,
+        "width": 848,
+        "height": 478,
+        "total_frames": 240,
+        "processed_frames": 240
     },
     "statistics": {
-        "total_frame_detections": 1729,
-        "unique_tracks": 43,
+        "total_frame_detections": 2287,
+        "unique_tracks": 32,
         "class_detection_counts": {
-            "car": 420,
-            "person": 953,
-            "license_plate": 284,
-            "truck": 35,
-            "bus": 37
+            "person": 1307,
+            "face": 980
         },
-        "associated_plate_observations": 283,
-        "processing_time_seconds": 285.9783645999996,
-        "average_processing_fps": 2.077080204409284
+        "associated_plate_observations": 0,
+        "processing_time_seconds": 76.24639329999991,
+        "average_processing_fps": 3.1476898724336158
     },
     "tracks": [
         {
             "track_id": 1,
-            "class_name": "car",
+            "class_name": "person",
             "first_frame": 0,
-            "last_frame": 457,
+            "last_frame": 49,
             "first_timestamp": 0.0,
-            "last_timestamp": 15.233333333333333,
-            "observations": 402
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
             "track_id": 2,
             "class_name": "person",
             "first_frame": 0,
-            "last_frame": 132,
+            "last_frame": 49,
             "first_timestamp": 0.0,
-            "last_timestamp": 4.4,
-            "observations": 133
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
             "track_id": 3,
             "class_name": "person",
             "first_frame": 0,
-            "last_frame": 132,
+            "last_frame": 49,
             "first_timestamp": 0.0,
-            "last_timestamp": 4.4,
-            "observations": 113
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
             "track_id": 4,
             "class_name": "person",
-            "first_frame": 2,
-            "last_frame": 52,
-            "first_timestamp": 0.06666666666666667,
-            "last_timestamp": 1.7333333333333334,
-            "observations": 49
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
             "track_id": 5,
             "class_name": "person",
-            "first_frame": 25,
-            "last_frame": 272,
-            "first_timestamp": 0.8333333333333334,
-            "last_timestamp": 9.066666666666666,
-            "observations": 218
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
-            "track_id": 18,
+            "track_id": 6,
             "class_name": "person",
-            "first_frame": 68,
-            "last_frame": 73,
-            "first_timestamp": 2.2666666666666666,
-            "last_timestamp": 2.433333333333333,
-            "observations": 6
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
+        },
+        {
+            "track_id": 7,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
+        },
+        {
+            "track_id": 8,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
+        },
+        {
+            "track_id": 9,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
+        },
+        {
+            "track_id": 10,
+            "class_name": "person",
+            "first_frame": 0,
+            "last_frame": 49,
+            "first_timestamp": 0.0,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 50
         },
         {
             "track_id": 24,
-            "class_name": "car",
-            "first_frame": 82,
-            "last_frame": 84,
-            "first_timestamp": 2.7333333333333334,
-            "last_timestamp": 2.8,
-            "observations": 3
-        },
-        {
-            "track_id": 38,
             "class_name": "person",
-            "first_frame": 117,
-            "last_frame": 123,
-            "first_timestamp": 3.9,
-            "last_timestamp": 4.1,
-            "observations": 7
-        },
-        {
-            "track_id": 42,
-            "class_name": "person",
-            "first_frame": 119,
-            "last_frame": 158,
-            "first_timestamp": 3.966666666666667,
-            "last_timestamp": 5.266666666666667,
+            "first_frame": 16,
+            "last_frame": 49,
+            "first_timestamp": 0.6666666666666666,
+            "last_timestamp": 2.0416666666666665,
             "observations": 34
         },
         {
-            "track_id": 43,
-            "class_name": "truck",
-            "first_frame": 120,
+            "track_id": 27,
+            "class_name": "person",
+            "first_frame": 31,
+            "last_frame": 49,
+            "first_timestamp": 1.2916666666666667,
+            "last_timestamp": 2.0416666666666665,
+            "observations": 19
+        },
+        {
+            "track_id": 33,
+            "class_name": "person",
+            "first_frame": 99,
+            "last_frame": 118,
+            "first_timestamp": 4.125,
+            "last_timestamp": 4.916666666666667,
+            "observations": 20
+        },
+        {
+            "track_id": 34,
+            "class_name": "person",
+            "first_frame": 99,
+            "last_frame": 116,
+            "first_timestamp": 4.125,
+            "last_timestamp": 4.833333333333333,
+            "observations": 18
+        },
+        {
+            "track_id": 35,
+            "class_name": "person",
+            "first_frame": 99,
             "last_frame": 120,
-            "first_timestamp": 4.0,
-            "last_timestamp": 4.0,
-            "observations": 1
+            "first_timestamp": 4.125,
+            "last_timestamp": 5.0,
+            "observations": 22
+        },
+        {
+            "track_id": 36,
+            "class_name": "person",
+            "first_frame": 99,
+            "last_frame": 103,
+            "first_timestamp": 4.125,
+            "last_timestamp": 4.291666666666667,
+            "observations": 5
+        },
+        {
+            "track_id": 37,
+            "class_name": "person",
+            "first_frame": 99,
+            "last_frame": 130,
+            "first_timestamp": 4.125,
+            "last_timestamp": 5.416666666666667,
+            "observations": 32
         },
         {
             "track_id": 46,
             "class_name": "person",
-            "first_frame": 153,
-            "last_frame": 161,
-            "first_timestamp": 5.1,
-            "last_timestamp": 5.366666666666666,
-            "observations": 9
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
+        },
+        {
+            "track_id": 47,
+            "class_name": "person",
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
+        },
+        {
+            "track_id": 48,
+            "class_name": "person",
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
         },
         {
             "track_id": 49,
-            "class_name": "car",
-            "first_frame": 188,
-            "last_frame": 189,
-            "first_timestamp": 6.266666666666667,
-            "last_timestamp": 6.3,
-            "observations": 2
-        },
-        {
-            "track_id": 1,
-            "class_name": "truck",
-            "first_frame": 210,
-            "last_frame": 333,
-            "first_timestamp": 7.0,
-            "last_timestamp": 11.1,
-            "observations": 22
-        },
-        {
-            "track_id": 53,
-            "class_name": "truck",
-            "first_frame": 211,
-            "last_frame": 211,
-            "first_timestamp": 7.033333333333333,
-            "last_timestamp": 7.033333333333333,
-            "observations": 1
-        },
-        {
-            "track_id": 53,
-            "class_name": "car",
-            "first_frame": 212,
-            "last_frame": 213,
-            "first_timestamp": 7.066666666666666,
-            "last_timestamp": 7.1,
-            "observations": 2
-        },
-        {
-            "track_id": 59,
             "class_name": "person",
-            "first_frame": 224,
-            "last_frame": 446,
-            "first_timestamp": 7.466666666666667,
-            "last_timestamp": 14.866666666666667,
-            "observations": 199
-        },
-        {
-            "track_id": 60,
-            "class_name": "truck",
-            "first_frame": 239,
+            "first_frame": 172,
             "last_frame": 239,
-            "first_timestamp": 7.966666666666667,
-            "last_timestamp": 7.966666666666667,
-            "observations": 1
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
         },
         {
-            "track_id": 61,
-            "class_name": "car",
-            "first_frame": 242,
-            "last_frame": 246,
-            "first_timestamp": 8.066666666666666,
-            "last_timestamp": 8.2,
-            "observations": 5
-        },
-        {
-            "track_id": 63,
-            "class_name": "car",
-            "first_frame": 252,
-            "last_frame": 254,
-            "first_timestamp": 8.4,
-            "last_timestamp": 8.466666666666667,
-            "observations": 3
-        },
-        {
-            "track_id": 63,
-            "class_name": "truck",
-            "first_frame": 255,
-            "last_frame": 259,
-            "first_timestamp": 8.5,
-            "last_timestamp": 8.633333333333333,
-            "observations": 5
-        },
-        {
-            "track_id": 70,
+            "track_id": 50,
             "class_name": "person",
-            "first_frame": 298,
-            "last_frame": 300,
-            "first_timestamp": 9.933333333333334,
-            "last_timestamp": 10.0,
-            "observations": 3
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
         },
         {
-            "track_id": 73,
-            "class_name": "truck",
-            "first_frame": 313,
-            "last_frame": 316,
-            "first_timestamp": 10.433333333333334,
-            "last_timestamp": 10.533333333333333,
-            "observations": 3
-        },
-        {
-            "track_id": 73,
-            "class_name": "car",
-            "first_frame": 315,
-            "last_frame": 315,
-            "first_timestamp": 10.5,
-            "last_timestamp": 10.5,
-            "observations": 1
-        },
-        {
-            "track_id": 76,
-            "class_name": "truck",
-            "first_frame": 331,
-            "last_frame": 332,
-            "first_timestamp": 11.033333333333333,
-            "last_timestamp": 11.066666666666666,
-            "observations": 2
-        },
-        {
-            "track_id": 76,
-            "class_name": "car",
-            "first_frame": 333,
-            "last_frame": 333,
-            "first_timestamp": 11.1,
-            "last_timestamp": 11.1,
-            "observations": 1
-        },
-        {
-            "track_id": 82,
+            "track_id": 51,
             "class_name": "person",
-            "first_frame": 391,
-            "last_frame": 438,
-            "first_timestamp": 13.033333333333333,
-            "last_timestamp": 14.6,
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 56
+        },
+        {
+            "track_id": 52,
+            "class_name": "person",
+            "first_frame": 172,
+            "last_frame": 180,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 7.5,
+            "observations": 9
+        },
+        {
+            "track_id": 53,
+            "class_name": "person",
+            "first_frame": 172,
+            "last_frame": 209,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 8.708333333333334,
             "observations": 32
         },
         {
-            "track_id": 83,
+            "track_id": 54,
             "class_name": "person",
-            "first_frame": 392,
-            "last_frame": 395,
-            "first_timestamp": 13.066666666666666,
-            "last_timestamp": 13.166666666666666,
-            "observations": 4
+            "first_frame": 172,
+            "last_frame": 189,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 7.875,
+            "observations": 18
         },
         {
-            "track_id": 89,
+            "track_id": 55,
             "class_name": "person",
-            "first_frame": 421,
-            "last_frame": 441,
-            "first_timestamp": 14.033333333333333,
-            "last_timestamp": 14.7,
-            "observations": 11
+            "first_frame": 172,
+            "last_frame": 239,
+            "first_timestamp": 7.166666666666667,
+            "last_timestamp": 9.958333333333334,
+            "observations": 68
         },
         {
-            "track_id": 90,
-            "class_name": "bus",
-            "first_frame": 421,
-            "last_frame": 437,
-            "first_timestamp": 14.033333333333333,
-            "last_timestamp": 14.566666666666666,
-            "observations": 16
-        },
-        {
-            "track_id": 1,
+            "track_id": 57,
             "class_name": "person",
-            "first_frame": 442,
-            "last_frame": 454,
-            "first_timestamp": 14.733333333333333,
-            "last_timestamp": 15.133333333333333,
-            "observations": 2
+            "first_frame": 180,
+            "last_frame": 239,
+            "first_timestamp": 7.5,
+            "last_timestamp": 9.958333333333334,
+            "observations": 52
         },
         {
-            "track_id": 104,
-            "class_name": "bus",
-            "first_frame": 497,
-            "last_frame": 509,
-            "first_timestamp": 16.566666666666666,
-            "last_timestamp": 16.966666666666665,
-            "observations": 13
-        },
-        {
-            "track_id": 117,
+            "track_id": 68,
             "class_name": "person",
-            "first_frame": 540,
-            "last_frame": 540,
-            "first_timestamp": 18.0,
-            "last_timestamp": 18.0,
-            "observations": 1
+            "first_frame": 189,
+            "last_frame": 239,
+            "first_timestamp": 7.875,
+            "last_timestamp": 9.958333333333334,
+            "observations": 51
         },
         {
-            "track_id": 122,
+            "track_id": 74,
             "class_name": "person",
-            "first_frame": 541,
-            "last_frame": 541,
-            "first_timestamp": 18.033333333333335,
-            "last_timestamp": 18.033333333333335,
-            "observations": 1
+            "first_frame": 205,
+            "last_frame": 239,
+            "first_timestamp": 8.541666666666666,
+            "last_timestamp": 9.958333333333334,
+            "observations": 19
         },
         {
-            "track_id": 125,
+            "track_id": 76,
             "class_name": "person",
-            "first_frame": 542,
-            "last_frame": 542,
-            "first_timestamp": 18.066666666666666,
-            "last_timestamp": 18.066666666666666,
-            "observations": 1
-        },
-        {
-            "track_id": 129,
-            "class_name": "person",
-            "first_frame": 543,
-            "last_frame": 543,
-            "first_timestamp": 18.1,
-            "last_timestamp": 18.1,
-            "observations": 1
-        },
-        {
-            "track_id": 134,
-            "class_name": "person",
-            "first_frame": 544,
-            "last_frame": 544,
-            "first_timestamp": 18.133333333333333,
-            "last_timestamp": 18.133333333333333,
-            "observations": 1
-        },
-        {
-            "track_id": 138,
-            "class_name": "person",
-            "first_frame": 545,
-            "last_frame": 545,
-            "first_timestamp": 18.166666666666668,
-            "last_timestamp": 18.166666666666668,
-            "observations": 1
-        },
-        {
-            "track_id": 143,
-            "class_name": "person",
-            "first_frame": 546,
-            "last_frame": 578,
-            "first_timestamp": 18.2,
-            "last_timestamp": 19.266666666666666,
-            "observations": 32
-        },
-        {
-            "track_id": 153,
-            "class_name": "person",
-            "first_frame": 550,
-            "last_frame": 566,
-            "first_timestamp": 18.333333333333332,
-            "last_timestamp": 18.866666666666667,
-            "observations": 17
-        },
-        {
-            "track_id": 154,
-            "class_name": "person",
-            "first_frame": 551,
-            "last_frame": 556,
-            "first_timestamp": 18.366666666666667,
-            "last_timestamp": 18.533333333333335,
+            "first_frame": 211,
+            "last_frame": 221,
+            "first_timestamp": 8.791666666666666,
+            "last_timestamp": 9.208333333333334,
             "observations": 6
         },
         {
-            "track_id": 161,
+            "track_id": 79,
             "class_name": "person",
-            "first_frame": 561,
-            "last_frame": 589,
-            "first_timestamp": 18.7,
-            "last_timestamp": 19.633333333333333,
-            "observations": 29
-        },
-        {
-            "track_id": 169,
-            "class_name": "person",
-            "first_frame": 589,
-            "last_frame": 593,
-            "first_timestamp": 19.633333333333333,
-            "last_timestamp": 19.766666666666666,
-            "observations": 5
-        },
-        {
-            "track_id": 170,
-            "class_name": "person",
-            "first_frame": 590,
-            "last_frame": 593,
-            "first_timestamp": 19.666666666666668,
-            "last_timestamp": 19.766666666666666,
-            "observations": 4
+            "first_frame": 230,
+            "last_frame": 239,
+            "first_timestamp": 9.583333333333334,
+            "last_timestamp": 9.958333333333334,
+            "observations": 6
         }
     ],
     "outputs": {
