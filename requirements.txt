@@ -1,0 +1,16 @@
+
+# Core ML and Computer Vision
+ultralytics>=8.4.0
+opencv-python
+numpy
+
+# Data Processing
+pandas
+Pillow
+PyYAML
+
+# Visualization
+matplotlib
+
+# Utilities
+tqdm
