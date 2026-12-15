@@ -3,6 +3,8 @@
 ultralytics>=8.4.0
 opencv-python
 numpy
+paddlepaddle==3.2.0
+paddleocr
 
 # Data Processing
 pandas

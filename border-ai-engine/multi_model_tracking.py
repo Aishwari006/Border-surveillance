@@ -33,6 +33,8 @@ import cv2
 import torch
 from ultralytics import YOLO
 
+from plate_ocr import PlateOCR
+
 
 # ============================================================
 # 1. PROJECT CONFIGURATION
@@ -225,6 +227,40 @@ def extract_plate_detections(result):
             "association_method": None,
             "source_model": "license_plate"
         })
+
+    return plates
+
+
+# ============================================================
+# 5A. RECOGNIZE DETECTED LICENSE PLATES USING PADDLEOCR
+# ============================================================
+
+def recognize_detected_plates(frame, plates, ocr):
+
+    height, width = frame.shape[:2]
+
+    for plate in plates:
+
+        x1, y1, x2, y2 = map(
+            int, plate["bbox_xyxy"]
+        )
+
+        # Clip coordinates to the frame boundaries.
+        x1 = max(0, min(x1, width))
+        x2 = max(0, min(x2, width))
+        y1 = max(0, min(y1, height))
+        y2 = max(0, min(y2, height))
+
+        # Crop the detected license plate from the original frame.
+        plate_crop = frame[y1:y2, x1:x2]
+
+        # Recognize the characters using PaddleOCR.
+        recognized_text, ocr_confidence = ocr.recognize_plate(
+            plate_crop
+        )
+
+        plate["registration_number"] = recognized_text
+        plate["ocr_confidence"] = ocr_confidence
 
     return plates
 
@@ -458,7 +494,11 @@ def draw_detections(frame, objects, plates):
 
         vehicle_id = plate["vehicle_track_id"]
 
-        label = f'license_plate {plate["confidence"]:.2f}'
+        label = (
+            f'{plate.get("registration_number", "Unknown")} '
+            f'| YOLO: {plate["confidence"]:.2f} '
+            f'| OCR: {plate.get("ocr_confidence", 0.0):.2f}'
+        )
 
         if vehicle_id is not None:
             label += f' | Vehicle ID:{vehicle_id}'
@@ -482,7 +522,7 @@ def draw_detections(frame, objects, plates):
 # 9. MAIN VIDEO TRACKING PIPELINE
 # ============================================================
 
-def process_video(coco_model, plate_model):
+def process_video(coco_model, plate_model, ocr):
 
     if not VIDEO_PATH.is_file():
         raise FileNotFoundError(
@@ -556,7 +596,9 @@ def process_video(coco_model, plate_model):
         "track_id",
         "vehicle_track_id",
         "x1", "y1", "x2", "y2",
-        "source_model"
+        "source_model",
+        "registration_number",
+        "ocr_confidence"
     ]
 
     try:
@@ -623,6 +665,16 @@ def process_video(coco_model, plate_model):
 
                 plates = extract_plate_detections(
                     plate_result
+                )
+
+                # ------------------------------------------------
+                # PADDLEOCR LICENSE PLATE RECOGNITION
+                # ------------------------------------------------
+
+                plates = recognize_detected_plates(
+                    frame,
+                    plates,
+                    ocr
                 )
 
                 # ------------------------------------------------
@@ -709,7 +761,13 @@ def process_video(coco_model, plate_model):
                         "y1": y1,
                         "x2": x2,
                         "y2": y2,
-                        "source_model": item["source_model"]
+                        "source_model": item["source_model"],
+                        "registration_number": item.get(
+                            "registration_number", ""
+                        ),
+                        "ocr_confidence": item.get(
+                            "ocr_confidence", 0.0
+                        )
                     })
 
                 processed_frames += 1
@@ -813,4 +871,7 @@ if __name__ == "__main__":
 
     coco_model, plate_model = load_models()
 
-    process_video(coco_model, plate_model)
+    # Initialize PaddleOCR once before processing the video.
+    ocr = PlateOCR()
+
+    process_video(coco_model, plate_model, ocr)
