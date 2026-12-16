@@ -26,8 +26,43 @@
             "truck": 101
         },
         "associated_plate_observations": 214,
-        "processing_time_seconds": 71.60863816600002,
-        "average_processing_fps": 3.351550960145932
+        "processing_time_seconds": 148.11661770500086,
+        "average_processing_fps": 1.6203448587922817,
+        "zone_events": {
+            "total_events": 5,
+            "event_type_counts": {
+                "restricted_zone_presence": 3,
+                "restricted_zone_entry": 2
+            }
+        },
+        "loitering_events": {
+            "total_events": 0,
+            "event_type_counts": {},
+            "active_zone_track_states": 1
+        },
+        "crowd_analysis": {
+            "total_events": 0,
+            "event_type_counts": {},
+            "maximum_person_count_by_zone": {
+                "ZONE_001": 1,
+                "ZONE_002": 2
+            }
+        },
+        "vehicle_presence": {
+            "unique_vehicle_tracks_by_zone": {
+                "ZONE_001": 0,
+                "ZONE_002": 26
+            },
+            "maximum_simultaneous_vehicles_by_zone": {
+                "ZONE_001": 0,
+                "ZONE_002": 2
+            },
+            "active_zone_vehicle_states": 6
+        },
+        "temporal_analysis": {
+            "active_tracks_at_end": 12,
+            "measurement_units": "image_pixels"
+        }
     },
     "tracks": [
         {
@@ -366,7 +401,8 @@
     ],
     "outputs": {
         "video": "/workspace/runs/multi_model_tracking/border_tracked.mp4",
-        "jsonl": "/workspace/runs/multi_model_tracking/border_tracking.jsonl",
-        "csv": "/workspace/runs/multi_model_tracking/border_tracking.csv"
+        "tracking_jsonl": "/workspace/runs/multi_model_tracking/border_tracking.jsonl",
+        "detections_csv": "/workspace/runs/multi_model_tracking/border_tracking.csv",
+        "events_jsonl": "/workspace/runs/multi_model_tracking/border_events.jsonl"
     }
 }

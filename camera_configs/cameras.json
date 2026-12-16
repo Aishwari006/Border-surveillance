@@ -12,6 +12,18 @@
             "enabled": true,
             "created_at": "2026-12-15T22:12:58+00:00",
             "updated_at": "2026-12-15T22:12:58+00:00"
+        },
+        "CAM_002": {
+            "camera_id": "CAM_002",
+            "name": "Road Test Camera",
+            "location": "Road  Site",
+            "description": "Calibration video: road_cars_people.mp4; calibration frame: 100",
+            "frame_width": 1280,
+            "frame_height": 720,
+            "fps": 24.0,
+            "enabled": true,
+            "created_at": "2026-12-16T07:46:24+00:00",
+            "updated_at": "2026-12-16T07:46:24+00:00"
         }
     }
 }

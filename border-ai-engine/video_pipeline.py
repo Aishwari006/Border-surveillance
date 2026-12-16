@@ -1,15 +1,24 @@
 import csv
 import json
 import time
-import warnings
 from collections import Counter
 
 import cv2
 
 from camera_registry import CameraRegistry
+from crowd_analyzer import CrowdAnalyzer
+from event_visualization import draw_event_annotations
 from face_detection import detect_faces
+from intrusion_detector import IntrusionDetector
+from loitering_detector import LoiteringDetector
+from temporal_analyzer import TemporalAnalyzer
+from vehicle_presence_analyzer import VehiclePresenceAnalyzer
 from zone_manager import ZoneManager
-from zone_visualization import draw_zones
+from zone_visualization import (
+    draw_zones,
+    draw_restricted_zone_objects,
+    draw_zone_occupancy,
+)
 
 from config import (
     VIDEO_PATH,
@@ -24,6 +33,19 @@ from config import (
     TRACKER,
     TRACK_CLASS_IDS,
     VIDEO_STRIDE,
+    ZONE_BOUNDARY_HYSTERESIS_PX,
+    ZONE_TRACK_MAX_MISSING_SECONDS,
+    UNTRACKED_ZONE_PRESENCE_COOLDOWN_SECONDS,
+    TEMPORAL_STATIONARY_SPEED_THRESHOLD_PX_PER_SEC,
+    TEMPORAL_HISTORY_WINDOW_SECONDS,
+    LOITERING_THRESHOLD_SECONDS,
+    STATIONARY_VEHICLE_THRESHOLD_SECONDS,
+    CROWD_MIN_PEOPLE,
+    CROWD_SUSTAIN_SECONDS,
+    CROWD_RESET_BELOW_COUNT,
+    VEHICLE_PRESENCE_MAX_TRACK_MISSING_SECONDS,
+    VEHICLE_PRESENCE_STATIONARY_SPEED_PX_PER_SEC,
+    VEHICLE_PRESENCE_STATIONARY_SECONDS,
 )
 from detection import (
     extract_tracked_objects,
@@ -53,9 +75,7 @@ def _load_camera_configuration(frame_width, frame_height):
     if not camera.get("enabled", True):
         raise RuntimeError(f"Camera {CAMERA_ID} is disabled in the registry.")
 
-    registered_ratio = (
-        camera["frame_width"] / camera["frame_height"]
-    )
+    registered_ratio = camera["frame_width"] / camera["frame_height"]
     current_ratio = frame_width / frame_height
 
     if abs(registered_ratio - current_ratio) > 0.01:
@@ -76,9 +96,8 @@ def process_video(coco_model, plate_model, face_model, ocr):
         raise FileNotFoundError(f"Video not found: {VIDEO_PATH}")
 
     cap = cv2.VideoCapture(str(VIDEO_PATH))
-
     if not cap.isOpened():
-        raise RuntimeError("Unable to open video.")
+        raise RuntimeError(f"Unable to open video: {VIDEO_PATH}")
 
     fps = cap.get(cv2.CAP_PROP_FPS)
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -90,35 +109,89 @@ def process_video(coco_model, plate_model, face_model, ocr):
         raise RuntimeError("Invalid video metadata.")
 
     camera, zone_config = _load_camera_configuration(width, height)
-    zones = [
-        zone for zone in zone_config["zones"]
-        if zone.get("enabled", True)
-    ]
+    zones = [zone for zone in zone_config["zones"] if zone.get("enabled", True)]
 
     print(f"Camera: {camera['camera_id']} - {camera['name']}")
     print(f"Loaded camera zones: {len(zones)}")
     print(f"Zone configuration version: {zone_config['config_version']}")
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    intrusion_detector = IntrusionDetector(
+        camera_id=CAMERA_ID,
+        zones=zones,
+        zone_config_version=zone_config["config_version"],
+        boundary_hysteresis_px=ZONE_BOUNDARY_HYSTERESIS_PX,
+        max_track_missing_seconds=ZONE_TRACK_MAX_MISSING_SECONDS,
+        untracked_presence_cooldown_seconds=UNTRACKED_ZONE_PRESENCE_COOLDOWN_SECONDS,
+    )
 
+    # Initialize temporal analysis and loitering exactly once for this video.
+    # They consume the tracks/detections already produced above; they do not
+    # load another model or run additional inference.
+    temporal_analyzer = TemporalAnalyzer(
+        stationary_speed_threshold_px_per_sec=(
+            TEMPORAL_STATIONARY_SPEED_THRESHOLD_PX_PER_SEC
+        ),
+        history_window_seconds=TEMPORAL_HISTORY_WINDOW_SECONDS,
+        max_track_missing_seconds=ZONE_TRACK_MAX_MISSING_SECONDS,
+    )
+
+    loitering_detector = LoiteringDetector(
+        camera_id=CAMERA_ID,
+        zones=zones,
+        zone_config_version=zone_config["config_version"],
+        default_loitering_threshold_seconds=LOITERING_THRESHOLD_SECONDS,
+        default_stationary_vehicle_threshold_seconds=(
+            STATIONARY_VEHICLE_THRESHOLD_SECONDS
+        ),
+        stationary_speed_threshold_px_per_sec=(
+            TEMPORAL_STATIONARY_SPEED_THRESHOLD_PX_PER_SEC
+        ),
+        max_track_missing_seconds=ZONE_TRACK_MAX_MISSING_SECONDS,
+        boundary_hysteresis_px=ZONE_BOUNDARY_HYSTERESIS_PX,
+    )
+
+    # Count unique ByteTrack person IDs per configured polygon and emit a
+    # crowd_buildup event only after the threshold persists for the configured
+    # duration. This is rule-based analytics; it performs no new inference.
+    crowd_analyzer = CrowdAnalyzer(
+        camera_id=CAMERA_ID,
+        zones=zones,
+        zone_config_version=zone_config["config_version"],
+        default_min_people=CROWD_MIN_PEOPLE,
+        default_sustain_seconds=CROWD_SUSTAIN_SECONDS,
+        default_reset_below_count=CROWD_RESET_BELOW_COUNT,
+    )
+
+    # Report vehicle occupancy, zone dwell, stationary duration and the best
+    # OCR result associated with each existing vehicle track.
+    vehicle_presence_analyzer = VehiclePresenceAnalyzer(
+        camera_id=CAMERA_ID,
+        zones=zones,
+        max_track_missing_seconds=VEHICLE_PRESENCE_MAX_TRACK_MISSING_SECONDS,
+        stationary_speed_threshold_px_per_sec=(
+            VEHICLE_PRESENCE_STATIONARY_SPEED_PX_PER_SEC
+        ),
+        stationary_duration_threshold_seconds=VEHICLE_PRESENCE_STATIONARY_SECONDS,
+    )
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     output_video = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracked.mp4"
     output_jsonl = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracking.jsonl"
     output_csv = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracking.csv"
+    output_events_jsonl = OUTPUT_DIR / f"{VIDEO_PATH.stem}_events.jsonl"
     output_summary = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracks_summary.json"
 
     writer = cv2.VideoWriter(
         str(output_video),
         cv2.VideoWriter_fourcc(*"mp4v"),
         fps / VIDEO_STRIDE,
-        (width, height)
+        (width, height),
     )
-
     if not writer.isOpened():
         cap.release()
         raise RuntimeError("Unable to create output video.")
 
     reset_tracking_state()
-
     class_counts = Counter()
     total_detections = 0
     matched_plates = 0
@@ -127,44 +200,34 @@ def process_video(coco_model, plate_model, face_model, ocr):
     start_time = time.perf_counter()
 
     csv_fields = [
-        "camera_id",
-        "frame_index",
-        "timestamp_sec",
-        "class_name",
-        "global_class_id",
-        "confidence",
-        "track_id",
-        "vehicle_track_id",
-        "x1", "y1", "x2", "y2",
-        "source_model",
-        "registration_number",
-        "ocr_confidence"
+        "camera_id", "frame_index", "timestamp_sec", "class_name",
+        "global_class_id", "confidence", "track_id", "vehicle_track_id",
+        "x1", "y1", "x2", "y2", "source_model",
+        "registration_number", "ocr_confidence",
     ]
 
     try:
         with (
-            output_jsonl.open("w", encoding="utf-8") as jf,
-            output_csv.open("w", newline="", encoding="utf-8") as cf
+            output_jsonl.open("w", encoding="utf-8") as tracking_file,
+            output_csv.open("w", newline="", encoding="utf-8") as csv_file,
+            output_events_jsonl.open("w", encoding="utf-8") as events_file,
         ):
-            csv_writer = csv.DictWriter(cf, fieldnames=csv_fields)
+            csv_writer = csv.DictWriter(csv_file, fieldnames=csv_fields)
             csv_writer.writeheader()
 
             while True:
                 success, frame = cap.read()
-
                 if not success:
                     break
 
                 current_frame = frame_index
                 frame_index += 1
-
                 if current_frame % VIDEO_STRIDE != 0:
                     continue
 
                 timestamp = current_frame / fps
 
-                # General COCO detection + ByteTrack. TRACK_CLASS_IDS is None
-                # by default, so all 80 COCO classes are available to zones.
+                # Existing three-model pipeline: COCO + plate + face + OCR.
                 coco_result = coco_model.track(
                     source=frame,
                     persist=True,
@@ -174,54 +237,95 @@ def process_video(coco_model, plate_model, face_model, ocr):
                     iou=IOU_THRESHOLD,
                     imgsz=IMAGE_SIZE,
                     device=DEVICE,
-                    verbose=False
+                    verbose=False,
                 )[0]
-
                 objects = extract_tracked_objects(coco_result)
 
-                # Custom license plate detection
                 plate_result = plate_model.predict(
                     source=frame,
                     conf=PLATE_CONF,
                     iou=IOU_THRESHOLD,
                     imgsz=IMAGE_SIZE,
                     device=DEVICE,
-                    verbose=False
+                    verbose=False,
                 )[0]
-
                 plates = extract_plate_detections(plate_result)
 
-                # Face detection
                 faces = detect_faces(face_model, frame)
-
-                # OCR on detected plate crops
                 plates = recognize_detected_plates(frame, plates, ocr)
-
-                # Associate plate observations with tracked vehicles
                 plates = associate_plates_with_vehicles(plates, objects)
-
-                # Update object trajectory history
                 update_track_history(objects, current_frame, timestamp)
 
-                # Draw saved camera zones first, then detections on top.
-                annotated = draw_zones(frame.copy(), zones)
-                annotated = draw_detections(
-                    annotated,
-                    objects,
-                    plates,
-                    faces
+                # M5: interpret existing detections/tracks against saved camera zones.
+                frame_events = intrusion_detector.update(
+                    frame_index=current_frame,
+                    timestamp_sec=timestamp,
+                    frame_shape=frame.shape,
+                    objects=objects,
+                    plates=plates,
+                    faces=faces,
                 )
+                motion_features = temporal_analyzer.update(
+                    objects=objects,
+                    timestamp_sec=timestamp
+                )
+
+                loitering_events = loitering_detector.update(
+                    frame_index=current_frame,
+                    timestamp_sec=timestamp,
+                    frame_shape=frame.shape,
+                    objects=objects,
+                    plates=plates,
+                    motion_features=motion_features
+                )
+
+                # Crowd analysis uses tracked COCO person IDs only, so a
+                # detection without a stable track ID is not double-counted.
+                crowd_result = crowd_analyzer.update(
+                    frame_index=current_frame,
+                    timestamp_sec=timestamp,
+                    frame_shape=frame.shape,
+                    objects=objects,
+                )
+
+                # Vehicle occupancy is calculated from the same vehicle tracks
+                # and plate-to-vehicle associations already produced above.
+                vehicle_presence_result = vehicle_presence_analyzer.update(
+                    timestamp_sec=timestamp,
+                    frame_shape=frame.shape,
+                    objects=objects,
+                    plates=plates,
+                    motion_features=motion_features,
+                )
+
+                all_frame_events = (
+                    frame_events + loitering_events + crowd_result["events"]
+                )
+
+                annotated = draw_zones(frame.copy(), zones)
+                annotated = draw_detections(annotated, objects, plates, faces)
+                # Red boxes and labels identify any object whose ground-contact
+                # point (or face/plate center) lies inside a restricted polygon.
+                annotated = draw_restricted_zone_objects(
+                    annotated, zones, objects, plates, faces
+                )
+                annotated = draw_zone_occupancy(
+                    annotated,
+                    crowd_result["zones"],
+                    vehicle_presence_result["zones"],
+                )
+                # Show intrusion, temporal and sustained crowd events together.
+                annotated = draw_event_annotations(annotated, all_frame_events)
                 writer.write(annotated)
 
                 all_detections = objects + plates + faces
-
                 for item in all_detections:
                     class_counts[item["class_name"]] += 1
-
-                    if item["source_model"] == "license_plate":
-                        if item.get("vehicle_track_id") is not None:
-                            matched_plates += 1
-
+                    if (
+                        item["source_model"] == "license_plate"
+                        and item.get("vehicle_track_id") is not None
+                    ):
+                        matched_plates += 1
                 total_detections += len(all_detections)
 
                 frame_record = {
@@ -231,14 +335,24 @@ def process_video(coco_model, plate_model, face_model, ocr):
                     "timestamp_sec": timestamp,
                     "tracked_objects": objects,
                     "license_plates": plates,
-                    "faces": faces
+                    "faces": faces,
+                    # Keep the original field for downstream compatibility.
+                    "zone_events": frame_events,
+                    "loitering_events": loitering_events,
+                    "crowd_events": crowd_result["events"],
+                    "all_events": all_frame_events,
+                    "temporal_features": motion_features,
+                    "crowd_analysis": crowd_result["zones"],
+                    "vehicle_presence": vehicle_presence_result["zones"],
                 }
+                tracking_file.write(json.dumps(frame_record, ensure_ascii=False) + "\n")
 
-                jf.write(json.dumps(frame_record) + "\n")
+                # Export intrusion, loitering and crowd events together exactly once.
+                for event in all_frame_events:
+                    events_file.write(json.dumps(event, ensure_ascii=False) + "\n")
 
                 for item in all_detections:
                     x1, y1, x2, y2 = item["bbox_xyxy"]
-
                     csv_writer.writerow({
                         "camera_id": CAMERA_ID,
                         "frame_index": current_frame,
@@ -248,25 +362,23 @@ def process_video(coco_model, plate_model, face_model, ocr):
                         "confidence": item["confidence"],
                         "track_id": item.get("track_id"),
                         "vehicle_track_id": item.get("vehicle_track_id"),
-                        "x1": x1,
-                        "y1": y1,
-                        "x2": x2,
-                        "y2": y2,
+                        "x1": x1, "y1": y1, "x2": x2, "y2": y2,
                         "source_model": item["source_model"],
                         "registration_number": item.get("registration_number", ""),
-                        "ocr_confidence": item.get("ocr_confidence", 0.0)
+                        "ocr_confidence": item.get("ocr_confidence", 0.0),
                     })
 
                 processed_frames += 1
-
                 if processed_frames % 100 == 0:
                     elapsed = time.perf_counter() - start_time
                     processing_fps = processed_frames / max(elapsed, 1e-9)
-
                     print(
                         f"Processed {processed_frames}/{total_frames} "
                         f"| FPS: {processing_fps:.2f} "
-                        f"| Tracks: {len(track_registry)}"
+                        f"| Tracks: {len(track_registry)} "
+                        f"| Intrusion events: {intrusion_detector.get_statistics()['total_events']} "
+                        f"| Loitering/stop events: {loitering_detector.get_statistics()['total_events']} "
+                        f"| Crowd events: {crowd_analyzer.get_statistics()['total_events']}"
                     )
 
     finally:
@@ -276,6 +388,14 @@ def process_video(coco_model, plate_model, face_model, ocr):
     elapsed = time.perf_counter() - start_time
     average_fps = processed_frames / max(elapsed, 1e-9)
     track_records = list(track_registry.values())
+    event_statistics = intrusion_detector.get_statistics()
+    loitering_statistics = loitering_detector.get_statistics()
+    crowd_statistics = crowd_analyzer.get_statistics()
+    vehicle_presence_statistics = vehicle_presence_analyzer.get_statistics()
+    temporal_statistics = {
+        "active_tracks_at_end": temporal_analyzer.get_active_track_count(),
+        "measurement_units": "image_pixels",
+    }
 
     summary = {
         "camera_id": CAMERA_ID,
@@ -289,7 +409,7 @@ def process_video(coco_model, plate_model, face_model, ocr):
             "width": width,
             "height": height,
             "total_frames": total_frames,
-            "processed_frames": processed_frames
+            "processed_frames": processed_frames,
         },
         "statistics": {
             "total_frame_detections": total_detections,
@@ -297,35 +417,44 @@ def process_video(coco_model, plate_model, face_model, ocr):
             "class_detection_counts": dict(class_counts),
             "associated_plate_observations": matched_plates,
             "processing_time_seconds": elapsed,
-            "average_processing_fps": average_fps
+            "average_processing_fps": average_fps,
+            "zone_events": event_statistics,
+            "loitering_events": loitering_statistics,
+            "crowd_analysis": crowd_statistics,
+            "vehicle_presence": vehicle_presence_statistics,
+            "temporal_analysis": temporal_statistics,
         },
         "tracks": track_records,
         "outputs": {
             "video": str(output_video),
-            "jsonl": str(output_jsonl),
-            "csv": str(output_csv)
-        }
+            "tracking_jsonl": str(output_jsonl),
+            "detections_csv": str(output_csv),
+            "events_jsonl": str(output_events_jsonl),
+        },
     }
 
     with output_summary.open("w", encoding="utf-8") as file:
-        json.dump(summary, file, indent=4)
+        json.dump(summary, file, indent=4, ensure_ascii=False)
 
     print("\n" + "=" * 55)
-    print("OBJECT TRACKING COMPLETED")
+    print("VIDEO ANALYSIS COMPLETED")
     print("=" * 55)
     print("Camera:", CAMERA_ID)
     print("Processed frames:", processed_frames)
-    print("Unique tracks:", len(track_records))
-    print("Total frame detections:", total_detections)
+    print("Unique COCO tracks:", len(track_records))
+    print("Total detections:", total_detections)
     print("Associated plate observations:", matched_plates)
     print("Average FPS:", round(average_fps, 2))
-
-    print("\nClass counts:")
-    for name, count in sorted(class_counts.items()):
-        print(f"{name}: {count}")
+    print("Intrusion/presence events:", event_statistics["total_events"])
+    print("Intrusion event breakdown:", event_statistics["event_type_counts"])
+    print("Loitering/vehicle-stop events:", loitering_statistics["total_events"])
+    print("Crowd-buildup events:", crowd_statistics["total_events"])
+    print("Vehicle presence summary:", vehicle_presence_statistics)
+    print("Temporal feature tracks still active:", temporal_statistics["active_tracks_at_end"])
 
     print("\nOutput files:")
     print(output_video)
     print(output_jsonl)
     print(output_csv)
+    print(output_events_jsonl)
     print(output_summary)

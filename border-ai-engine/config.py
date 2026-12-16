@@ -42,3 +42,29 @@ COLORS = {
     "license_plate": (0, 200, 0),
     "face": (255, 0, 255)
 }
+
+# M5: spatial event detection.
+# A small hysteresis margin prevents entry/exit flicker near polygon borders.
+ZONE_BOUNDARY_HYSTERESIS_PX = 3.0
+# A track missing for longer than this is treated as a new observation.
+ZONE_TRACK_MAX_MISSING_SECONDS = 2.0
+# Face boxes and unmatched plate boxes do not have stable track IDs yet.
+UNTRACKED_ZONE_PRESENCE_COOLDOWN_SECONDS = 5.0
+
+TEMPORAL_STATIONARY_SPEED_THRESHOLD_PX_PER_SEC = 5.0
+TEMPORAL_HISTORY_WINDOW_SECONDS = 10.0
+
+LOITERING_THRESHOLD_SECONDS = 60.0
+STATIONARY_VEHICLE_THRESHOLD_SECONDS = 30.0
+
+# Zone occupancy analytics. Crowd events are emitted only when the person
+# threshold is sustained for the configured duration.
+CROWD_MIN_PEOPLE = 5
+CROWD_SUSTAIN_SECONDS = 5.0
+CROWD_RESET_BELOW_COUNT = 4
+
+# Vehicle presence uses the same image-space motion features as temporal
+# analysis; these values are not physical speed units (km/h or m/s).
+VEHICLE_PRESENCE_MAX_TRACK_MISSING_SECONDS = 2.0
+VEHICLE_PRESENCE_STATIONARY_SPEED_PX_PER_SEC = 5.0
+VEHICLE_PRESENCE_STATIONARY_SECONDS = 30.0

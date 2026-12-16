@@ -265,7 +265,7 @@ def main():
         MAX_DISPLAY_HEIGHT / height,
     )
 
-    window_name = f"Camera Zone Editor - {args.camera_id}"
+    window_name = "ZONE_EDITOR_TEST"
     points: list[tuple[int, int]] = []
 
     def on_mouse(event, x, y, flags, userdata):
