@@ -36,7 +36,7 @@ def parse_args():
     )
     parser.add_argument(
         "--video",
-        default=str(PROJECT_ROOT / "test_videos" / "border.mp4"),
+        default=str(PROJECT_ROOT / "test_videos" / "brawl.mp4"),
         help="A representative video/frame from this camera.",
     )
     parser.add_argument(

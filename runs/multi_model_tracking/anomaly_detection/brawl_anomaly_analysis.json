@@ -1,0 +1,24 @@
+{
+    "video": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\test_videos\\brawl.mp4",
+    "processed_at_utc": "2026-12-17T18:00:04.158322+00:00",
+    "pipeline": "binary_screening_then_14_class_videomae",
+    "stage_1_binary_classification": {
+        "prediction": "NORMAL",
+        "normal_score": 0.7794740200042725,
+        "suspicious_score": 0.22052597999572754,
+        "threshold": 0.255,
+        "sampled_frames": 16,
+        "frame_size": [
+            224,
+            224
+        ],
+        "source_total_frames": 240,
+        "source_fps": 24.0,
+        "feature_shape": [
+            16,
+            2048
+        ]
+    },
+    "stage_2_videomae_classification": null,
+    "stage_2_status": "skipped_normal_video"
+}

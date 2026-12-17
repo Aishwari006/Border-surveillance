@@ -8,9 +8,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 COCO_MODEL_PATH = PROJECT_ROOT / "models" / "general_detector" / "yolo26n.pt"
 PLATE_MODEL_PATH = PROJECT_ROOT / "models" / "license_plate_detector" / "plate_best.pt"
 FACE_MODEL_PATH = PROJECT_ROOT / "models" / "face_detector" / "best_face_detection.pt"
+BINARY_MODEL_PATH = PROJECT_ROOT / "models" / "binary_classifier" / "best_model.keras"
+ANOMALY_MODEL_PATH = PROJECT_ROOT / "models" / "anomaly_detector" / "model.safetensors"
 
-VIDEO_PATH = PROJECT_ROOT / "test_videos" / "border.mp4"
+VIDEO_PATH = PROJECT_ROOT / "test_videos" / "brawl.mp4"
 OUTPUT_DIR = PROJECT_ROOT / "runs" / "multi_model_tracking"
+ANOMALY_OUTPUT_DIR = OUTPUT_DIR / "anomaly_detection"
 
 # Camera/zone configuration is shared by the camera editor and video pipeline.
 CAMERA_CONFIG_DIR = PROJECT_ROOT / "camera_configs"

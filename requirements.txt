@@ -3,6 +3,7 @@
 ultralytics>=8.4.0
 opencv-python
 numpy
+tensorflow==2.22.0
 paddlepaddle==3.2.0
 paddleocr
 
@@ -16,3 +17,7 @@ matplotlib
 
 # Utilities
 tqdm
+
+# VideoMAE Anomaly Detection
+transformers
+safetensors

@@ -46,6 +46,7 @@ from config import (
     VEHICLE_PRESENCE_MAX_TRACK_MISSING_SECONDS,
     VEHICLE_PRESENCE_STATIONARY_SPEED_PX_PER_SEC,
     VEHICLE_PRESENCE_STATIONARY_SECONDS,
+    ANOMALY_OUTPUT_DIR,
 )
 from detection import (
     extract_tracked_objects,
@@ -91,9 +92,16 @@ def _load_camera_configuration(frame_width, frame_height):
     return camera, zone_config
 
 
-def process_video(coco_model, plate_model, face_model, ocr):
+def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
     if not VIDEO_PATH.is_file():
         raise FileNotFoundError(f"Video not found: {VIDEO_PATH}")
+
+    # Run the two-stage anomaly detection pipeline on the original video.
+    # Stage 2 (VideoMAE) runs only if Stage 1 flags the video as suspicious.
+    anomaly_pipeline.process_video(
+        VIDEO_PATH,
+        output_dir=ANOMALY_OUTPUT_DIR
+    )   
 
     cap = cv2.VideoCapture(str(VIDEO_PATH))
     if not cap.isOpened():
