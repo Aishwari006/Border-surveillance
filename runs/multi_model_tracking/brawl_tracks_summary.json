@@ -2,8 +2,8 @@
     "camera_id": "CAM_001",
     "camera_name": "Border Test Camera",
     "zone_config_version": 1,
-    "video": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\test_videos\\brawl.mp4",
-    "device": "cpu",
+    "video": "/workspace/test_videos/brawl.mp4",
+    "device": "0",
     "tracker": "bytetrack.yaml",
     "video_metadata": {
         "fps": 24.0,
@@ -13,21 +13,22 @@
         "processed_frames": 240
     },
     "statistics": {
-        "total_frame_detections": 2115,
-        "unique_tracks": 36,
+        "total_alerts": 4,
+        "total_frame_detections": 2117,
+        "unique_tracks": 37,
         "class_detection_counts": {
             "person": 923,
             "car": 184,
             "backpack": 65,
             "bench": 124,
-            "face": 486,
+            "face": 487,
             "handbag": 9,
             "license_plate": 224,
-            "truck": 100
+            "truck": 101
         },
         "associated_plate_observations": 214,
-        "processing_time_seconds": 282.74205450000045,
-        "average_processing_fps": 0.8488302188523554,
+        "processing_time_seconds": 73.94573811199984,
+        "average_processing_fps": 3.245623157300705,
         "zone_events": {
             "total_events": 5,
             "event_type_counts": {
@@ -288,6 +289,15 @@
             "observations": 1
         },
         {
+            "track_id": 41,
+            "class_name": "truck",
+            "first_frame": 139,
+            "last_frame": 139,
+            "first_timestamp": 5.791666666666667,
+            "last_timestamp": 5.791666666666667,
+            "observations": 1
+        },
+        {
             "track_id": 45,
             "class_name": "truck",
             "first_frame": 142,
@@ -388,9 +398,12 @@
         }
     ],
     "outputs": {
-        "video": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\runs\\multi_model_tracking\\brawl_tracked.mp4",
-        "tracking_jsonl": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\runs\\multi_model_tracking\\brawl_tracking.jsonl",
-        "detections_csv": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\runs\\multi_model_tracking\\brawl_tracking.csv",
-        "events_jsonl": "C:\\Users\\saumy\\Documents\\Border-Surveillance\\Border-surveillance\\runs\\multi_model_tracking\\brawl_events.jsonl"
+        "video": "/workspace/runs/multi_model_tracking/brawl_tracked.mp4",
+        "tracking_jsonl": "/workspace/runs/multi_model_tracking/brawl_tracking.jsonl",
+        "detections_csv": "/workspace/runs/multi_model_tracking/brawl_tracking.csv",
+        "events_jsonl": "/workspace/runs/multi_model_tracking/brawl_events.jsonl",
+        "alerts_json": "/workspace/runs/multi_model_tracking/brawl_alerts.json",
+        "alerts_jsonl": "/workspace/runs/multi_model_tracking/brawl_alerts.jsonl",
+        "alert_evidence_dir": "/workspace/runs/multi_model_tracking/brawl_alert_evidence"
     }
 }

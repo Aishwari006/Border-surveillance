@@ -7,6 +7,7 @@ import cv2
 
 from camera_registry import CameraRegistry
 from crowd_analyzer import CrowdAnalyzer
+from alert_manager import AlertManager
 from event_visualization import draw_event_annotations
 from face_detection import detect_faces
 from intrusion_detector import IntrusionDetector
@@ -98,10 +99,10 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
 
     # Run the two-stage anomaly detection pipeline on the original video.
     # Stage 2 (VideoMAE) runs only if Stage 1 flags the video as suspicious.
-    anomaly_pipeline.process_video(
+    anomaly_report = anomaly_pipeline.process_video(
         VIDEO_PATH,
         output_dir=ANOMALY_OUTPUT_DIR
-    )   
+    )
 
     cap = cv2.VideoCapture(str(VIDEO_PATH))
     if not cap.isOpened():
@@ -188,6 +189,34 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
     output_csv = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracking.csv"
     output_events_jsonl = OUTPUT_DIR / f"{VIDEO_PATH.stem}_events.jsonl"
     output_summary = OUTPUT_DIR / f"{VIDEO_PATH.stem}_tracks_summary.json"
+    output_alerts_json = OUTPUT_DIR / f"{VIDEO_PATH.stem}_alerts.json"
+    output_alerts_jsonl = OUTPUT_DIR / f"{VIDEO_PATH.stem}_alerts.jsonl"
+    alert_evidence_dir = OUTPUT_DIR / f"{VIDEO_PATH.stem}_alert_evidence"
+
+    alert_manager = AlertManager(
+        output_json_path=output_alerts_json,
+        output_jsonl_path=output_alerts_jsonl,
+        evidence_dir=alert_evidence_dir,
+        deduplication_window_seconds=120.0,
+        print_alerts=True,
+    )
+
+    # The anomaly report is video-level. The report provides classifier scores
+    # and the analysed video interval, but the current VideoMAE code does not
+    # localize a crime prediction to an individual frame.
+    alert_manager.ingest_anomaly_report(
+        anomaly_report,
+        context={
+            "camera": camera,
+            "camera_id": CAMERA_ID,
+            "video_path": VIDEO_PATH,
+            "fps": fps,
+            "total_frames": total_frames,
+            "frame_width": width,
+            "frame_height": height,
+            "video_stride": VIDEO_STRIDE,
+        },
+    )
 
     writer = cv2.VideoWriter(
         str(output_video),
@@ -310,6 +339,30 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
                     frame_events + loitering_events + crowd_result["events"]
                 )
 
+                # M8: create detailed alerts from newly emitted events. The alert
+                # includes the exact event frame/time, camera/zone, trigger cause,
+                # subject/track/OCR context, source event payload and a JPEG of
+                # the event frame. Repeated matching events are grouped.
+                alert_manager.ingest_frame_events(
+                    all_frame_events,
+                    context={
+                        "camera": camera,
+                        "camera_id": CAMERA_ID,
+                        "video_path": VIDEO_PATH,
+                        "fps": fps,
+                        "total_frames": total_frames,
+                        "frame_width": width,
+                        "frame_height": height,
+                        "video_stride": VIDEO_STRIDE,
+                        "frame_index": current_frame,
+                        "timestamp_sec": timestamp,
+                        "objects": objects,
+                        "plates": plates,
+                        "faces": faces,
+                        "frame_bgr": frame,
+                    },
+                )
+
                 annotated = draw_zones(frame.copy(), zones)
                 annotated = draw_detections(annotated, objects, plates, faces)
                 # Red boxes and labels identify any object whose ground-contact
@@ -392,6 +445,9 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
     finally:
         cap.release()
         writer.release()
+        # Persist one current JSON/JSONL record per alert, including all grouped
+        # occurrences and evidence references.
+        alert_manager.save()
 
     elapsed = time.perf_counter() - start_time
     average_fps = processed_frames / max(elapsed, 1e-9)
@@ -420,6 +476,7 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
             "processed_frames": processed_frames,
         },
         "statistics": {
+            "total_alerts": len(alert_manager.alerts),
             "total_frame_detections": total_detections,
             "unique_tracks": len(track_records),
             "class_detection_counts": dict(class_counts),
@@ -438,6 +495,9 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
             "tracking_jsonl": str(output_jsonl),
             "detections_csv": str(output_csv),
             "events_jsonl": str(output_events_jsonl),
+            "alerts_json": str(output_alerts_json),
+            "alerts_jsonl": str(output_alerts_jsonl),
+            "alert_evidence_dir": str(alert_evidence_dir),
         },
     }
 
@@ -457,6 +517,7 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
     print("Intrusion event breakdown:", event_statistics["event_type_counts"])
     print("Loitering/vehicle-stop events:", loitering_statistics["total_events"])
     print("Crowd-buildup events:", crowd_statistics["total_events"])
+    print("Alerts generated:", len(alert_manager.alerts))
     print("Vehicle presence summary:", vehicle_presence_statistics)
     print("Temporal feature tracks still active:", temporal_statistics["active_tracks_at_end"])
 
@@ -465,4 +526,7 @@ def process_video(coco_model, plate_model, face_model, ocr, anomaly_pipeline):
     print(output_jsonl)
     print(output_csv)
     print(output_events_jsonl)
+    print(output_alerts_json)
+    print(output_alerts_jsonl)
+    print("Alert evidence:", alert_evidence_dir)
     print(output_summary)
