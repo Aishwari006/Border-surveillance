@@ -10,9 +10,15 @@ if __name__ == "__main__":
     print("=" * 60)
     print("Project root:", PROJECT_ROOT)
 
-    coco_model, plate_model, face_model = load_models()
+    coco_model, plate_model, face_model, anomaly_pipeline = load_models()
 
     # Initialize PaddleOCR once before processing the video.
     ocr = PlateOCR()
 
-    process_video(coco_model, plate_model, face_model,ocr)
+    process_video(
+        coco_model,
+        plate_model,
+        face_model,
+        ocr,
+        anomaly_pipeline
+    )
