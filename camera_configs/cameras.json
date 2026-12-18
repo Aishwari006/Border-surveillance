@@ -4,14 +4,14 @@
         "CAM_001": {
             "camera_id": "CAM_001",
             "name": "Border Test Camera",
-            "location": "Test Site",
-            "description": "Calibration video: brawl.mp4; calibration frame: 100",
+            "location": "Border Site",
+            "description": "Calibration video: border2.mp4; calibration frame: 100",
             "frame_width": 1280,
             "frame_height": 720,
             "fps": 24.0,
             "enabled": true,
-            "created_at": "2026-12-17T17:42:58+00:00",
-            "updated_at": "2026-12-17T17:42:58+00:00"
+            "created_at": "2026-12-18T08:47:56+00:00",
+            "updated_at": "2026-12-18T08:47:56+00:00"
         }
     }
 }

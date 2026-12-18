@@ -1,0 +1,13 @@
+services:
+  api:
+    environment:
+      UPLOAD_ROOT: /app/uploads
+      RUNS_MEDIA_ROOT: /mnt/border-runs
+      MAX_VIDEO_UPLOAD_BYTES: ${MAX_VIDEO_UPLOAD_BYTES:-2147483648}
+    volumes:
+      - border-surveillance-upload-data:/app/uploads
+      - ./runs:/mnt/border-runs:ro
+
+volumes:
+  border-surveillance-upload-data:
+    name: border-surveillance-upload-data

@@ -1,0 +1,21 @@
+Append these rules to the existing repository-root .gitignore. Do not replace
+existing rules without reviewing them first.
+
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+
+# Python and backend virtual environments
+**/__pycache__/
+*.py[cod]
+**/.venv/
+**/venv/
+
+# Local database files / volumes (PostgreSQL data is in a Docker named volume)
+*.dump
+*.backup
+*.sql.gz
+
+# Runtime evidence / archives (do not ignore test_videos/)
+storage/

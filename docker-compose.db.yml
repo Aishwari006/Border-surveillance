@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-border_surveillance}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-border_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in the root .env file}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-border_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in the root .env file}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Local-only port publishing. Do not expose PostgreSQL directly to the LAN.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18+ stores its versioned data directory below this mount.
+      - postgres_data:/var/lib/postgresql
+      - ./backend/db/init/01-create-app-role.sql:/docker-entrypoint-initdb.d/01-create-app-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - surveillance_db_net
+
+volumes:
+  postgres_data:
+    name: border-surveillance-postgres-data
+
+networks:
+  surveillance_db_net:
+    name: border-surveillance-db-net

@@ -21,3 +21,6 @@ tqdm
 # VideoMAE Anomaly Detection
 transformers
 safetensors
+
+# M10 browser video upload
+python-multipart>=0.0.20,<1
