@@ -58,7 +58,8 @@ class TwoStageAnomalyPipeline:
     def process_video(
         self,
         video_path: Path,
-        output_dir: Path = ANOMALY_OUTPUT_DIR
+        output_dir: Path = ANOMALY_OUTPUT_DIR,
+        progress_callback=None,
     ):
 
         video_path = Path(video_path).resolve()
@@ -79,9 +80,19 @@ class TwoStageAnomalyPipeline:
         # STAGE 1: BINARY CLASSIFICATION
         # ====================================================
 
-        binary_result = self.binary_classifier.predict(
-            video_path
-        )
+        if progress_callback:
+            progress_callback("binary_screening", "Binary anomaly screening", "running",
+                              "Extracting sampled-frame features and evaluating NORMAL/SUSPICIOUS probability.", 0, {})
+
+        binary_result = self.binary_classifier.predict(video_path)
+
+        if progress_callback:
+            progress_callback("binary_screening", "Binary anomaly screening", "completed",
+                              f"Stage 1 prediction: {binary_result.get('prediction', 'unknown')}.", 100,
+                              {"prediction": binary_result.get("prediction"),
+                               "normal_score": binary_result.get("normal_score"),
+                               "suspicious_score": binary_result.get("suspicious_score"),
+                               "threshold": binary_result.get("threshold")})
 
         report = {
 
@@ -103,6 +114,10 @@ class TwoStageAnomalyPipeline:
         # ====================================================
 
         if binary_result["prediction"] == "SUSPICIOUS":
+
+            if progress_callback:
+                progress_callback("videomae_classification", "14-class VideoMAE classification", "running",
+                                  "Stage 1 was SUSPICIOUS; initializing/reusing VideoMAE and classifying the video.", 0, {})
 
             print(
                 "\nStage 1 flagged the video as SUSPICIOUS."
@@ -141,6 +156,13 @@ class TwoStageAnomalyPipeline:
             )
 
             report["stage_2_status"] = "completed"
+            if progress_callback:
+                stage2 = report["stage_2_videomae_classification"] or {}
+                progress_callback("videomae_classification", "14-class VideoMAE classification", "completed",
+                                  f"Stage 2 predicted {stage2.get('final_category', 'an event category')}.", 100,
+                                  {"predicted_category": stage2.get("final_category"),
+                                   "confidence": stage2.get("final_confidence"),
+                                   "total_clips": stage2.get("total_clips")})
 
         else:
 
@@ -159,6 +181,10 @@ class TwoStageAnomalyPipeline:
             report["stage_2_status"] = (
                 "skipped_normal_video"
             )
+            if progress_callback:
+                progress_callback("videomae_classification", "14-class VideoMAE classification", "skipped",
+                                  "Skipped because Stage 1 predicted NORMAL.", 100,
+                                  {"stage2_status": "skipped_normal_video"})
 
         # ====================================================
         # SAVE JSON REPORT

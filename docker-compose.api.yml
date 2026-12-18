@@ -1,0 +1,27 @@
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: border-surveillance-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_TARGET: docker
+      API_PORT: 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - surveillance_db_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+networks:
+  surveillance_db_net:
+    external: true
+    name: border-surveillance-db-net

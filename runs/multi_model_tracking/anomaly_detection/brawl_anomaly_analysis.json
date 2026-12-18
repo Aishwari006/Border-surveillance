@@ -1,24 +1,72 @@
 {
     "video": "/workspace/test_videos/brawl.mp4",
-    "processed_at_utc": "2026-12-17T19:43:30.357466+00:00",
+    "processed_at_utc": "2026-12-18T07:16:47.016975+00:00",
     "pipeline": "binary_screening_then_14_class_videomae",
     "stage_1_binary_classification": {
-        "prediction": "NORMAL",
-        "normal_score": 0.7794740796089172,
-        "suspicious_score": 0.22052592039108276,
+        "prediction": "SUSPICIOUS",
+        "normal_score": 0.22244763374328613,
+        "suspicious_score": 0.7775523662567139,
         "threshold": 0.255,
         "sampled_frames": 16,
         "frame_size": [
             224,
             224
         ],
-        "source_total_frames": 240,
-        "source_fps": 24.0,
+        "source_total_frames": 263,
+        "source_fps": 30.0,
         "feature_shape": [
             16,
             2048
         ]
     },
-    "stage_2_videomae_classification": null,
-    "stage_2_status": "skipped_normal_video"
+    "stage_2_videomae_classification": {
+        "clip_duration_seconds": 8.77,
+        "overlap": 0.0,
+        "num_clips": 1,
+        "sampling_strategy": "uniform_16_frames_over_entire_video",
+        "final_category": "Fighting",
+        "final_confidence": 0.34056517481803894,
+        "average_class_probabilities": {
+            "Abuse": 0.05912129953503609,
+            "Arrest": 0.0079831313341856,
+            "Arson": 0.07786767184734344,
+            "Assault": 0.051981713622808456,
+            "Burglary": 0.004622675012797117,
+            "Explosion": 0.044198177754879,
+            "Fighting": 0.34056517481803894,
+            "Normal_Videos_event": 0.01637875847518444,
+            "RoadAccidents": 0.1739262193441391,
+            "Robbery": 0.006538541987538338,
+            "Shooting": 0.0016527293482795358,
+            "Shoplifting": 0.027237894013524055,
+            "Stealing": 0.11732500791549683,
+            "Vandalism": 0.07060108333826065
+        },
+        "clips": [
+            {
+                "clip": 1,
+                "start_seconds": 0.0,
+                "end_seconds": 8.77,
+                "predicted_class": "Fighting",
+                "confidence": 0.34056517481803894,
+                "class_probabilities": {
+                    "Abuse": 0.05912129953503609,
+                    "Arrest": 0.0079831313341856,
+                    "Arson": 0.07786767184734344,
+                    "Assault": 0.051981713622808456,
+                    "Burglary": 0.004622675012797117,
+                    "Explosion": 0.044198177754879,
+                    "Fighting": 0.34056517481803894,
+                    "Normal_Videos_event": 0.01637875847518444,
+                    "RoadAccidents": 0.1739262193441391,
+                    "Robbery": 0.006538541987538338,
+                    "Shooting": 0.0016527293482795358,
+                    "Shoplifting": 0.027237894013524055,
+                    "Stealing": 0.11732500791549683,
+                    "Vandalism": 0.07060108333826065
+                }
+            }
+        ]
+    },
+    "stage_2_status": "completed"
 }

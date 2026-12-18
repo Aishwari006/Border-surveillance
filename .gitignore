@@ -1,37 +1,160 @@
 
+# ============================================================
+# ENVIRONMENT VARIABLES AND SECRETS
+# ============================================================
 
-# ==========================================
-# TRAINING AND INFERENCE OUTPUTS - DO NOT PUSH
-# ==========================================
-
-
-# ==========================================
-# PYTHON CACHE
-# ==========================================
-**/__pycache__/
-*.py[cod]
-
-# ==========================================
-# VIRTUAL ENVIRONMENTS
-# ==========================================
-**/venv/
-**/.venv/
-**/env/
-
-# ==========================================
-# ENVIRONMENT VARIABLES
-# ==========================================
 .env
 .env.*
+!.env.example
+!.env.*.example
+!.env.template
 
-# ==========================================
-# EDITOR AND SYSTEM FILES
-# ==========================================
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ============================================================
+# PYTHON ENVIRONMENTS
+# ============================================================
+
+.venv/
+venv/
+env/
+ENV/
+**/.venv/
+**/venv/
+**/env/
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# MODEL WEIGHTS - NEVER PUSH TO GITHUB
+# ============================================================
+
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+*.safetensors
+*.keras
+*.h5
+*.ckpt
+
+# Local downloaded model caches
+**/.cache/
+**/huggingface/
+**/torch_cache/
+**/paddleocr/
+
+# ============================================================
+# GENERATED PROCESSING OUTPUTS
+# ============================================================
+
+runs/
+**/runs/
+
+outputs/
+output/
+artifacts/
+
+# ============================================================
+# VIDEO, IMAGE AND EVIDENCE STORAGE
+# ============================================================
+
+test_videos/
+
+uploads/
+storage/
+media/
+processed_videos/
+alert_evidence/
+evidence/
+
+backups/
+backup/
+
+*.dump
+*.backup
+*.bak
+
+# ============================================================
+# LOCAL CAMERA CONFIGURATIONS
+# ============================================================
+
+# Runtime camera and zone configurations.
+# PostgreSQL is the source of truth for dashboard configurations.
+
+camera_configs/cameras.json
+camera_configs/**/zones.json
+camera_configs/**/crossing_lines.json
+
+# Keep safe example configurations
+!camera_configs/**/*.example.json
+!camera_configs/**/README.md
+
+# ============================================================
+# DATABASE / LOCAL DEVELOPMENT FILES
+# ============================================================
+
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+
+pgdata/
+postgres_data/
+
+# ============================================================
+# FRONTEND / NODE
+# ============================================================
+
+node_modules/
+**/node_modules/
+
+dist/
+**/dist/
+
+coverage/
+.vite/
+*.tsbuildinfo
+
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Frontend local environment files
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.production.local
+
+# ============================================================
+# LOGS AND TEMPORARY FILES
+# ============================================================
+
+*.log
+logs/
+temp/
+tmp/
+.cache/
+
+# ============================================================
+# IDE AND OPERATING SYSTEM
+# ============================================================
+
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# models
-*.safetensors
-*.keras
+desktop.ini

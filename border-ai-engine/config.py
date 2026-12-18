@@ -11,7 +11,7 @@ FACE_MODEL_PATH = PROJECT_ROOT / "models" / "face_detector" / "best_face_detecti
 BINARY_MODEL_PATH = PROJECT_ROOT / "models" / "binary_classifier" / "best_model.keras"
 ANOMALY_MODEL_PATH = PROJECT_ROOT / "models" / "anomaly_detector" / "model.safetensors"
 
-VIDEO_PATH = PROJECT_ROOT / "test_videos" / "brawl.mp4"
+VIDEO_PATH = PROJECT_ROOT / "test_videos" / "border2.mp4"
 OUTPUT_DIR = PROJECT_ROOT / "runs" / "multi_model_tracking"
 ANOMALY_OUTPUT_DIR = OUTPUT_DIR / "anomaly_detection"
 
