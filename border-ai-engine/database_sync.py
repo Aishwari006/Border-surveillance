@@ -16,6 +16,13 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from cloudinary_storage import (
+    WorkerCloudinaryError,
+    make_public_id,
+    resource_type_for,
+    upload_local_file as upload_to_cloudinary,
+)
+
 
 class DatabaseSyncError(RuntimeError):
     """Raised when enabled database persistence cannot complete safely."""
@@ -379,20 +386,56 @@ class DatabaseSyncClient:
         file_path = Path(path).resolve()
         if not file_path.is_file():
             return None
-        storage_key = self._storage_key(file_path)
-        cache_key = f"{asset_type}:{storage_key}"
+        local_storage_key = self._storage_key(file_path)
+        cache_key = f"{asset_type}:{local_storage_key}"
         if cache_key in self._registered_assets:
             return self._registered_assets[cache_key]
         suffix = file_path.suffix.lower()
         content_type = {
-            ".mp4": "video/mp4", ".avi": "video/x-msvideo",
+            ".mp4": "video/mp4", ".mov": "video/quicktime", ".mkv": "video/x-matroska",
+            ".avi": "video/x-msvideo", ".m4v": "video/x-m4v", ".webm": "video/webm",
             ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
-            ".json": "application/json", ".jsonl": "application/x-ndjson",
-            ".csv": "text/csv",
+            ".webp": "image/webp", ".json": "application/json",
+            ".jsonl": "application/x-ndjson", ".csv": "text/csv",
         }.get(suffix, "application/octet-stream")
+        resource_type = resource_type_for(file_path)
+        file_env = _read_env_file(self.project_root)
+        cloudinary_folder = os.environ.get(
+            "CLOUDINARY_UPLOAD_FOLDER",
+            file_env.get("CLOUDINARY_UPLOAD_FOLDER", "border-surveillance"),
+        )
+        public_id = make_public_id(
+            analysis_run_id=self.analysis_run_id,
+            asset_type=asset_type,
+            file_path=file_path,
+            resource_type=resource_type,
+            folder=cloudinary_folder,
+        )
+        try:
+            uploaded = upload_to_cloudinary(
+                file_path,
+                public_id=public_id,
+                resource_type=resource_type,
+                project_root=self.project_root,
+            )
+        except WorkerCloudinaryError as exc:
+            raise DatabaseSyncError(str(exc)) from exc
+
+        metadata_json = dict(metadata or {})
+        metadata_json.update({
+            "storage_mode": "cloudinary",
+            "cloudinary": {
+                "resource_type": resource_type,
+                "delivery_type": "authenticated",
+                "format": uploaded.get("format"),
+                "version": uploaded.get("version"),
+                "asset_id": uploaded.get("asset_id"),
+            },
+        })
+        storage_key = str(uploaded["public_id"])
         payload = {
             "asset_type": asset_type,
-            "storage_provider": "local",
+            "storage_provider": "cloudinary",
             "storage_key": storage_key,
             "original_filename": file_path.name,
             "content_type": content_type,
@@ -402,7 +445,7 @@ class DatabaseSyncClient:
             "video_timestamp_ms": video_timestamp_ms,
             "width": width,
             "height": height,
-            "metadata_json": metadata or {"storage_mode": "local_filesystem"},
+            "metadata_json": metadata_json,
         }
         _, result = self._request(
             "POST", f"/analysis-runs/{self.analysis_run_id}/media-assets", payload

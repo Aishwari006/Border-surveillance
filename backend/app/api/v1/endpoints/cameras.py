@@ -15,6 +15,14 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.core.storage import UPLOAD_ROOT, safe_child
+from app.core.cloudinary_storage import (
+    CloudinaryStorageError,
+    build_cloudinary_stream_response,
+    cloudinary_metadata,
+    delete_asset as delete_cloudinary_asset,
+    upload_bytes as upload_to_cloudinary,
+)
+from starlette.concurrency import run_in_threadpool
 from app.models import Camera, CameraCalibrationAsset, Zone, ZoneConfigVersion
 from app.schemas.cameras import CameraCreate, CameraUpdate, ZoneConfigSnapshotCreate
 from app.services.class_catalog import get_class_catalog
@@ -182,22 +190,44 @@ async def _store_calibration_frame(
     ))
     version = int(latest_version or 0) + 1
     suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[uploaded.content_type]
-    relative_key = f"camera-calibrations/{camera.camera_key}/calibration_v{version}_{uuid.uuid4().hex}{suffix}"
-    destination = safe_child(UPLOAD_ROOT, relative_key)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".part")
-    temporary.write_bytes(data)
-    temporary.replace(destination)
+    original_filename = Path(uploaded.filename or f"calibration-frame{suffix}").name[:255]
+    public_id = (
+        f"border-surveillance/camera-calibrations/{camera.camera_key}/"
+        f"calibration_v{version}_{uuid.uuid4().hex}"
+    )
+    try:
+        uploaded_asset = await run_in_threadpool(
+            upload_to_cloudinary,
+            data,
+            public_id=public_id,
+            resource_type="image",
+            filename=original_filename,
+        )
+    except CloudinaryStorageError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
     row = CameraCalibrationAsset(
-        camera_id=camera.id, calibration_version=version, storage_provider="upload_volume",
-        storage_key=relative_key, original_filename=Path(uploaded.filename or "calibration-frame").name[:255],
+        camera_id=camera.id, calibration_version=version, storage_provider="cloudinary",
+        storage_key=uploaded_asset["public_id"], original_filename=original_filename,
         content_type=uploaded.content_type, size_bytes=len(data),
         sha256=hashlib.sha256(data).hexdigest(), frame_width=camera.frame_width,
         frame_height=camera.frame_height, fps=camera.fps, frame_index=frame_index,
-        frame_time_ms=frame_time_ms, metadata_json={"source": "frontend_camera_zone_editor"},
+        frame_time_ms=frame_time_ms,
+        metadata_json={
+            "source": "frontend_camera_zone_editor",
+            "cloudinary": cloudinary_metadata(uploaded_asset, resource_type="image"),
+        },
     )
     db.add(row)
     return row
+
+
+def _delete_calibration_asset(row: CameraCalibrationAsset) -> None:
+    """Best-effort cleanup if the surrounding DB transaction is rolled back."""
+    if row.storage_provider == "cloudinary" and row.storage_key:
+        details = (row.metadata_json or {}).get("cloudinary") or {}
+        resource_type = details.get("resource_type", "image")
+        delete_cloudinary_asset(row.storage_key, resource_type=resource_type)
 
 
 def _calibration_dict(row: CameraCalibrationAsset) -> dict:
@@ -289,7 +319,7 @@ async def onboard_camera(
     if not camera_payload.frame_width or not camera_payload.frame_height:
         raise HTTPException(status_code=422, detail="Select a calibration frame before saving the camera.")
 
-    stored_path: Path | None = None
+    stored_calibration: CameraCalibrationAsset | None = None
     committed = False
     try:
         camera = Camera(**camera_payload.model_dump())
@@ -300,7 +330,7 @@ async def onboard_camera(
             db, camera, calibration_frame, frame_index=calibration_frame_index,
             frame_time_ms=calibration_time_ms,
         )
-        stored_path = safe_child(UPLOAD_ROOT, calibration.storage_key)
+        stored_calibration = calibration
         db.commit()
         committed = True
         db.refresh(camera)
@@ -314,21 +344,21 @@ async def onboard_camera(
         }
     except HTTPException:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise
     except IntegrityError as exc:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise HTTPException(
             status_code=409,
             detail="Camera registration conflicted with an existing camera key or configuration version.",
         ) from exc
     except Exception:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise
     finally:
         await calibration_frame.close()
@@ -353,7 +383,7 @@ async def update_camera_configuration(
     if camera is None:
         raise HTTPException(status_code=404, detail="Camera not found.")
 
-    stored_path: Path | None = None
+    stored_calibration: CameraCalibrationAsset | None = None
     committed = False
     try:
         changes = camera_payload.model_dump(exclude={"camera_key"})
@@ -383,7 +413,7 @@ async def update_camera_configuration(
                 db, camera, calibration_frame, frame_index=calibration_frame_index,
                 frame_time_ms=calibration_time_ms,
             )
-            stored_path = safe_child(UPLOAD_ROOT, calibration.storage_key)
+            stored_calibration = calibration
         db.commit()
         committed = True
         db.refresh(camera)
@@ -402,21 +432,21 @@ async def update_camera_configuration(
         }
     except HTTPException:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise
     except IntegrityError as exc:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise HTTPException(
             status_code=409,
             detail="The camera configuration conflicted with an existing version.",
         ) from exc
     except Exception:
         db.rollback()
-        if stored_path and not committed:
-            stored_path.unlink(missing_ok=True)
+        if stored_calibration and not committed:
+            _delete_calibration_asset(stored_calibration)
         raise
     finally:
         if calibration_frame is not None:
@@ -441,6 +471,17 @@ def get_calibration_frame(asset_id: uuid.UUID, db: Session = Depends(get_db)):
     row = db.get(CameraCalibrationAsset, asset_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Calibration frame not found.")
+    if row.storage_provider == "cloudinary":
+        try:
+            return build_cloudinary_stream_response(
+                storage_key=row.storage_key,
+                metadata_json=row.metadata_json or {},
+                content_type=row.content_type,
+                filename=row.original_filename,
+            )
+        except CloudinaryStorageError as exc:
+            raise HTTPException(status_code=502, detail="Could not retrieve the calibration image.") from exc
+    # Backwards compatibility for any pre-Cloudinary local assets.
     try:
         path = safe_child(UPLOAD_ROOT, row.storage_key)
     except ValueError as exc:
