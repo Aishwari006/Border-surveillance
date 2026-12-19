@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, ArrowUpRight, Camera, CheckCircle2, Clock3, Database, FileVideo, ScanEye, ShieldAlert, Video, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, Camera, CheckCircle2, Clock3, Database, FileVideo, ScanEye, ShieldAlert, Video, Zap, Activity, RadioTower } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, Bar, BarChart } from 'recharts';
 import { api, formatDate, formatDuration, titleCase } from '../lib/api';
 import type { DashboardOverview } from '../lib/types';
