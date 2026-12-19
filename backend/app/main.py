@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.api.v1.endpoints.auth import router as auth_router
 from app.core.config import API_CORS_ORIGINS, API_TITLE, API_VERSION
 from app.core.security import require_api_key
 from app.api.v1.endpoints.health import router as health_router
@@ -28,6 +29,8 @@ app.add_middleware(
 
 # Health checks are intentionally available without an application API key.
 app.include_router(health_router)
-# All application endpoints require the internal key in M9.3.
-# This is not the final operator-login/RBAC system for production.
+# Login/session endpoints are deliberately outside the protected application router.
+app.include_router(auth_router)
+# Dashboard requests require a signed operator session. Trusted internal services
+# may continue using the existing API_INTERNAL_KEY.
 app.include_router(api_router, dependencies=[Depends(require_api_key)])

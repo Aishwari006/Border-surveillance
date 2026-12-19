@@ -126,3 +126,8 @@ Do **not** use `docker compose down -v` unless you intentionally want to delete 
 ## Scope boundary
 
 M9.1 and M9.2 only set up PostgreSQL and the initial schema. This phase does not yet write AI-engine data into PostgreSQL and does not expose API endpoints. Those are M9.3/M9.4. The current JSON/JSONL/CSV exports remain unchanged until the ingestion integration is implemented and validated.
+
+
+## Operator authentication
+
+The dashboard now uses a two-account username/password login. See `AUTHENTICATION_SETUP.md` and `.env.auth.example` for setup. Merge those variables into the repository-root `.env` and configure the same values as private environment variables on the backend deployment. Keep the existing `API_INTERNAL_KEY`: the AI worker continues to use it, while browser operators authenticate with an HTTP-only signed session cookie. Deploy the updated frontend and backend together, preserving same-origin `/api` proxying.
