@@ -2,14 +2,22 @@ from __future__ import annotations
 
 import hashlib
 import re
+import tempfile
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
-from app.core.storage import ALLOWED_VIDEO_EXTENSIONS, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_ROOT, safe_child
+from app.core.cloudinary_storage import (
+    CloudinaryStorageError,
+    cloudinary_metadata,
+    delete_asset as delete_cloudinary_asset,
+    upload_file as upload_to_cloudinary,
+)
+from app.core.storage import ALLOWED_VIDEO_EXTENSIONS, MAX_VIDEO_UPLOAD_BYTES
 from app.db.session import get_db
 from app.models import AnalysisRun, Camera, CameraCalibrationAsset, MediaAsset, ZoneConfigVersion, AnalysisRunStep
 
@@ -36,15 +44,21 @@ def _clean_filename(value: str) -> str:
     return (base or "uploaded_video.mp4")[:200]
 
 
+def _cloudinary_public_id(run_id: uuid.UUID, filename: str) -> str:
+    folder = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(filename).stem).strip("-") or "video"
+    return f"border-surveillance/source-videos/{run_id}/{folder}"
+
+
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_video_for_analysis(
     camera_key: str = Form(..., min_length=1, max_length=64),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    """Persist an uploaded video and queue it for the GPU worker.
+    """Upload a private source video to Cloudinary and queue it for the GPU worker.
 
-    This endpoint never runs model inference inside the API process.
+    A short-lived local temporary file is used only to calculate the SHA-256 and
+    stream the video to Cloudinary. No durable media is kept on Render's disk.
     """
     camera = db.scalar(select(Camera).where(Camera.camera_key == camera_key, Camera.enabled.is_(True)))
     if camera is None:
@@ -78,26 +92,38 @@ async def upload_video_for_analysis(
         raise HTTPException(status_code=415, detail=f"Unsupported video extension. Allowed: {', '.join(sorted(ALLOWED_VIDEO_EXTENSIONS))}")
 
     run_id = uuid.uuid4()
-    relative_key = f"{run_id}/{filename}"
-    destination = safe_child(UPLOAD_ROOT, relative_key)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".part")
+    public_id = _cloudinary_public_id(run_id, filename)
     digest = hashlib.sha256()
     size = 0
+    uploaded_asset: dict | None = None
+    committed = False
+
     try:
-        with temporary.open("wb") as output:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > MAX_VIDEO_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail=f"Video exceeds the configured {MAX_VIDEO_UPLOAD_BYTES} byte upload limit.")
-                digest.update(chunk)
-                output.write(chunk)
-        if size == 0:
-            raise HTTPException(status_code=400, detail="Uploaded video is empty.")
-        temporary.replace(destination)
+        with tempfile.TemporaryDirectory(prefix="border-surveillance-upload-") as temp_dir:
+            temporary_path = Path(temp_dir) / filename
+            with temporary_path.open("wb") as output:
+                while True:
+                    chunk = await file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > MAX_VIDEO_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail=f"Video exceeds the configured {MAX_VIDEO_UPLOAD_BYTES} byte upload limit.")
+                    digest.update(chunk)
+                    output.write(chunk)
+
+            if size == 0:
+                raise HTTPException(status_code=400, detail="Uploaded video is empty.")
+
+            try:
+                uploaded_asset = await run_in_threadpool(
+                    upload_to_cloudinary,
+                    temporary_path,
+                    public_id=public_id,
+                    resource_type="video",
+                )
+            except CloudinaryStorageError as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
 
         # New uploads are queued; only a GPU worker may claim and process them.
         run = AnalysisRun(
@@ -107,14 +133,14 @@ async def upload_video_for_analysis(
             camera_calibration_asset_id=calibration_asset.id,
             status="queued",
             trigger_type="dashboard_upload",
-            source_video_uri=f"upload://{relative_key}",
+            source_video_uri=f"cloudinary://{uploaded_asset['public_id']}",
             source_video_filename=filename,
             source_video_sha256=digest.hexdigest(),
             source_video_size_bytes=size,
             pipeline_version="border-ai-engine-m10-worker",
             run_config={
                 "submitted_via": "dashboard",
-                "upload_storage_provider": "upload_volume",
+                "upload_storage_provider": "cloudinary",
                 "zone_config_version": zone_config_version.config_version,
                 "camera_calibration_asset_id": str(calibration_asset.id),
                 "camera_calibration_version": calibration_asset.calibration_version,
@@ -126,13 +152,17 @@ async def upload_video_for_analysis(
             analysis_run_id=run.id,
             camera_id=camera.id,
             asset_type="source_video",
-            storage_provider="upload_volume",
-            storage_key=relative_key,
+            storage_provider="cloudinary",
+            storage_key=uploaded_asset["public_id"],
             original_filename=filename,
-            content_type=file.content_type or "application/octet-stream",
+            content_type=file.content_type or "video/mp4",
             size_bytes=size,
             sha256=digest.hexdigest(),
-            metadata_json={"uploaded_via": "dashboard", "camera_key": camera_key},
+            metadata_json={
+                "uploaded_via": "dashboard",
+                "camera_key": camera_key,
+                "cloudinary": cloudinary_metadata(uploaded_asset, resource_type="video"),
+            },
         ))
         # Seed the full known processing timeline at upload time. Later worker/pipeline
         # updates upsert these rows by (analysis_run_id, step_key), so the dashboard can
@@ -160,6 +190,7 @@ async def upload_video_for_analysis(
             ],
         ])
         db.commit()
+        committed = True
         db.refresh(run)
         return {
             "analysis_run_id": str(run.id), "status": run.status,
@@ -167,17 +198,25 @@ async def upload_video_for_analysis(
             "source_video_size_bytes": size, "created_at": run.created_at,
             "zone_config_version": zone_config_version.config_version,
             "camera_calibration_version": calibration_asset.calibration_version,
-            "message": "Video uploaded and queued for analysis.",
+            "message": "Video uploaded to secure media storage and queued for analysis.",
         }
     except HTTPException:
         db.rollback()
-        temporary.unlink(missing_ok=True)
-        destination.unlink(missing_ok=True)
+        if uploaded_asset and not committed:
+            await run_in_threadpool(
+                delete_cloudinary_asset,
+                uploaded_asset["public_id"],
+                resource_type="video",
+            )
         raise
     except Exception:
         db.rollback()
-        temporary.unlink(missing_ok=True)
-        destination.unlink(missing_ok=True)
+        if uploaded_asset and not committed:
+            await run_in_threadpool(
+                delete_cloudinary_asset,
+                uploaded_asset["public_id"],
+                resource_type="video",
+            )
         raise
     finally:
         await file.close()

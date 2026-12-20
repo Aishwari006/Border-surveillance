@@ -28,6 +28,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     try { payload = JSON.parse(text); } catch { payload = text; }
   }
   if (!response.ok) {
+    if (response.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/me')) {
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    }
     const detail = payload?.detail ?? payload?.message ?? payload;
     const message = typeof detail === 'string' ? detail : `Request failed (${response.status})`;
     throw new ApiError(message, response.status, detail);
@@ -57,6 +60,7 @@ export function uploadVideo(
     body.append('camera_key', cameraKey);
     body.append('file', file);
     xhr.open('POST', '/api/v1/analysis-runs/upload');
+    xhr.withCredentials = true;
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };
@@ -66,7 +70,10 @@ export function uploadVideo(
       let payload: any;
       try { payload = JSON.parse(xhr.responseText); } catch { payload = xhr.responseText; }
       if (xhr.status >= 200 && xhr.status < 300) resolve(payload as UploadResult);
-      else reject(new ApiError(payload?.detail || `Upload failed (${xhr.status})`, xhr.status, payload));
+      else {
+        if (xhr.status === 401) window.dispatchEvent(new Event('auth:unauthorized'));
+        reject(new ApiError(payload?.detail || `Upload failed (${xhr.status})`, xhr.status, payload));
+      }
     };
     xhr.send(body);
   });

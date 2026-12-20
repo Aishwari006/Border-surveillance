@@ -4,10 +4,14 @@ import mimetypes
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.core.cloudinary_storage import (
+    CloudinaryStorageError,
+    build_cloudinary_stream_response,
+)
 from app.core.storage import RUNS_MEDIA_ROOT, UPLOAD_ROOT, safe_child
 from app.db.session import get_db
 from app.models import MediaAsset
@@ -16,7 +20,7 @@ router = APIRouter(prefix="/media-assets", tags=["media evidence"])
 
 
 def resolve_media_path(asset: MediaAsset) -> Path:
-    """Resolve a media record to a path inside an explicitly mounted storage root."""
+    """Resolve a legacy local media record to a path inside a mounted storage root."""
     try:
         if asset.storage_provider == "upload_volume":
             path = safe_child(UPLOAD_ROOT, asset.storage_key)
@@ -46,20 +50,13 @@ def resolve_media_path(asset: MediaAsset) -> Path:
 
 
 def build_media_response(asset: MediaAsset, path: Path, *, download: bool = False) -> FileResponse:
-    """Return inline content for browser preview, or attachment for explicit download.
-
-    Starlette's FileResponse advertises byte-range support and handles HTTP Range
-    requests, which allows browser video players to seek through large recordings.
-    """
+    """Return inline content for browser preview, or attachment for explicit download."""
     content_type = (asset.content_type or "").strip()
     if not content_type or content_type.lower() == "application/octet-stream":
         guessed_type, _ = mimetypes.guess_type(path.name)
         content_type = guessed_type or content_type or "application/octet-stream"
 
-    # Only the basename is used in Content-Disposition. FileResponse performs
-    # the required RFC 5987 encoding for non-ASCII filenames.
     filename = Path(asset.original_filename or path.name).name
-
     return FileResponse(
         path,
         filename=filename,
@@ -75,12 +72,26 @@ def build_media_response(asset: MediaAsset, path: Path, *, download: bool = Fals
 @router.get("/{asset_id}/content")
 def get_media_content(
     asset_id: UUID,
+    request: Request,
     download: bool = Query(default=False, description="Set true to download instead of previewing inline."),
     db: Session = Depends(get_db),
 ):
     asset = db.get(MediaAsset, asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Media asset not found.")
+
+    if asset.storage_provider == "cloudinary":
+        try:
+            return build_cloudinary_stream_response(
+                storage_key=asset.storage_key,
+                metadata_json=asset.metadata_json or {},
+                content_type=asset.content_type,
+                filename=asset.original_filename,
+                range_header=request.headers.get("range"),
+                download=download,
+            )
+        except CloudinaryStorageError as exc:
+            raise HTTPException(status_code=502, detail="Could not retrieve this media asset from secure storage.") from exc
 
     path = resolve_media_path(asset)
     return build_media_response(asset, path, download=download)

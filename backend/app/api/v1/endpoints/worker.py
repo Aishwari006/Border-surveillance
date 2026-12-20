@@ -4,11 +4,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.cloudinary_storage import (
+    CloudinaryStorageError,
+    build_cloudinary_stream_response,
+)
 from app.core.storage import UPLOAD_ROOT, safe_child
 from app.db.session import get_db
 from app.models import AnalysisRun, AnalysisRunStep, Camera, CameraCalibrationAsset, MediaAsset, WorkerNode
@@ -78,7 +82,7 @@ def claim_next_job(payload: WorkerClaimIn, db: Session = Depends(get_db)):
     asset = db.scalar(select(MediaAsset).where(
         MediaAsset.analysis_run_id == run.id,
         MediaAsset.asset_type == "source_video",
-        MediaAsset.storage_provider == "upload_volume",
+        MediaAsset.storage_provider.in_(("cloudinary", "upload_volume")),
     ).order_by(MediaAsset.created_at.asc()).limit(1))
     if (camera is None or asset is None or run.zone_config_version is None
             or calibration is None or calibration.camera_id != camera.id):
@@ -148,7 +152,12 @@ def claim_next_job(payload: WorkerClaimIn, db: Session = Depends(get_db)):
 
 
 @router.get("/jobs/{run_id}/source-video")
-def download_job_source_video(run_id: UUID, worker_id: str, db: Session = Depends(get_db)):
+def download_job_source_video(
+    run_id: UUID,
+    worker_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     run = db.get(AnalysisRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="Analysis run not found.")
@@ -157,10 +166,24 @@ def download_job_source_video(run_id: UUID, worker_id: str, db: Session = Depend
     asset = db.scalar(select(MediaAsset).where(
         MediaAsset.analysis_run_id == run.id,
         MediaAsset.asset_type == "source_video",
-        MediaAsset.storage_provider == "upload_volume",
+        MediaAsset.storage_provider.in_(("cloudinary", "upload_volume")),
     ).limit(1))
     if asset is None:
         raise HTTPException(status_code=404, detail="Uploaded source video asset not found.")
+
+    if asset.storage_provider == "cloudinary":
+        try:
+            return build_cloudinary_stream_response(
+                storage_key=asset.storage_key,
+                metadata_json=asset.metadata_json or {},
+                content_type=asset.content_type or "video/mp4",
+                filename=asset.original_filename or run.source_video_filename,
+                range_header=request.headers.get("range"),
+                download=True,
+            )
+        except CloudinaryStorageError as exc:
+            raise HTTPException(status_code=502, detail="Could not retrieve the source video from secure storage.") from exc
+
     try:
         path = safe_child(UPLOAD_ROOT, asset.storage_key)
     except ValueError as exc:

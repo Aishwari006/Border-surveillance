@@ -1,0 +1,3 @@
+# Install this alongside the existing Border AI Engine requirements.
+# The worker uses the Cloudinary server-side SDK to upload generated media.
+cloudinary>=1.48,<2

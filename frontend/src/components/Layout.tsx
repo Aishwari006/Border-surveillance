@@ -3,9 +3,10 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity, AlertOctagon, BellRing, Camera, ChartNoAxesCombined, ChevronLeft,
   ChevronRight, Command, Database, FileClock, Gauge, Menu, RadioTower,
-  Shield, UploadCloud, Video, Wifi, WifiOff,
+  Shield, UploadCloud, Video, Wifi, WifiOff, LogOut,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 
 const navigation = [
   { label: 'Command centre', to: '/', icon: Gauge },
@@ -21,6 +22,7 @@ export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dbOnline, setDbOnline] = useState<boolean | null>(null);
+  const { username, logout } = useAuth();
   const location = useLocation();
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function Layout() {
     <div className="main-column">
       <header className="topbar">
         <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMenuOpen((v) => !v)}><Menu size={19} /></button><div className="breadcrumbs"><span>Sentinel</span><span className="crumb-slash">/</span><strong>{title}</strong></div></div>
-        <div className="topbar-right"><span className={`connection-indicator ${dbOnline ? 'online' : dbOnline === false ? 'offline' : ''}`}>{dbOnline ? <Wifi size={14} /> : <WifiOff size={14} />}{dbOnline === null ? 'Checking database' : dbOnline ? 'Database connected' : 'Database unavailable'}</span><span className="topbar-divider" /><div className="operator-avatar">OP</div><div className="operator-copy"><strong>Operator console</strong><span>Development session</span></div></div>
+        <div className="topbar-right"><span className={`connection-indicator ${dbOnline ? 'online' : dbOnline === false ? 'offline' : ''}`}>{dbOnline ? <Wifi size={14} /> : <WifiOff size={14} />}{dbOnline === null ? 'Checking database' : dbOnline ? 'Database connected' : 'Database unavailable'}</span><span className="topbar-divider" /><div className="operator-avatar">{(username || "OP").slice(0, 2).toUpperCase()}</div><div className="operator-copy"><strong>{username || "Operator"}</strong><span>Authenticated session</span></div><button className="logout-button" onClick={() => void logout()} title="Sign out"><LogOut size={15} /><span>Sign out</span></button></div>
       </header>
       <main className="page-content"><Outlet /></main>
       <footer className="app-footer"><span><Command size={12} /> SENTINEL INTELLIGENCE PLATFORM</span><span>Connected to FastAPI · PostgreSQL is the source of truth</span></footer>

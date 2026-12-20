@@ -1,8 +1,11 @@
-"""Long-running GPU worker for videos uploaded through the dashboard.
+"""Local AI worker for videos uploaded through the deployed dashboard.
 
-Start this inside the existing CUDA-enabled border-surveillance-dev container:
-    python border-ai-engine/worker.py
-Models and OCR are initialized once and reused for every queued upload.
+Run this on the laptop that should perform inference, from this directory:
+    python worker.py
+The worker connects to the configured deployed API, downloads queued videos,
+loads local models once, and uploads analysis results/evidence through the API.
+PyTorch/Ultralytics use CUDA when available; otherwise they run on CPU.
+TensorFlow is intentionally kept on CPU by this worker.
 """
 from __future__ import annotations
 
@@ -72,10 +75,10 @@ def run_worker(poll_interval_seconds: float = 4.0) -> None:
     heartbeat = HeartbeatThread(client, state, lock, device_info)
 
     print("=" * 68)
-    print("BORDER SURVEILLANCE · GPU UPLOAD WORKER")
+    print("BORDER SURVEILLANCE · LOCAL AI WORKER")
     print("Worker ID:", client.worker_id)
     print("Device:", device_info)
-    print("Loading detection, anomaly and OCR models once...")
+    print("Loading local detection, anomaly and OCR models once...")
     print("=" * 68)
 
     client.heartbeat("busy", None, {**device_info, "state": "loading_models"})
