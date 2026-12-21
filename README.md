@@ -1,346 +1,317 @@
 # Border Surveillance Intelligence Platform
 
-**An AI-powered, multi-model computer vision platform for intelligent border surveillance, object tracking, spatial analysis and security event detection.**
+**Live dashboard:** https://border-surveillance-three.vercel.app/
 
-The Border Surveillance Intelligence Platform aims to transform conventional CCTV monitoring into an intelligent, automated surveillance system. It combines deep learning-based object detection, multi-object tracking, spatial analysis and behavioural intelligence to assist security personnel in monitoring critical border infrastructure.
+An AI-powered CCTV video intelligence platform for border and perimeter surveillance. It combines multi-model object detection, tracking, ANPR, face detection, zone-based intrusion monitoring, temporal analysis, crowd and vehicle monitoring, video-level anomaly classification, and detailed event/alert management.
 
-The platform is being developed using a modular architecture that allows multiple specialized AI models and analytical components to operate within a unified video-processing pipeline.
+## 1. Architecture
 
----
-
-## Project Overview
-
-Conventional CCTV systems primarily provide video recording and live monitoring, requiring continuous human observation to identify potentially important activities.
-
-This project aims to address these limitations by developing an intelligent surveillance platform capable of detecting objects, maintaining their identities across video frames, understanding their movement patterns and identifying events that may require security personnel's attention.
-
-The system follows a layered architecture, separating video ingestion, AI perception, tracking, spatial and temporal intelligence, event analysis, alert management and application-level functionality.
-
-## Current Implementation
-
-The initial implementation focuses on integrating general-purpose object detection with specialized license plate detection and multi-object tracking.
-
-### 1. General Object Detection
-
-- **Model:** YOLO26 Nano (`yolo26n.pt`)
-- **Dataset:** COCO
-- **Classes:** Original 80 COCO classes.
-- Detects people, cars, motorcycles, buses, trucks and other supported object categories.
-- Provides bounding boxes, class labels and confidence scores.
-
-### 2. Custom License Plate Detection
-
-- **Model:** Custom-trained YOLO26 Nano.
-- **Checkpoint:** `plate_best.pt`
-- **Classes:** 1 (License Plate).
-- Independently trained using a license plate dataset.
-- Localizes number plates in CCTV footage and generates bounding boxes with confidence scores.
-
-### 3. Multi-Model Integration
-
-Both detection models are integrated into a unified video-processing pipeline.
-
-- Processes the same video frames using both models.
-- Combines general object and license plate detections.
-- Maintains a common detection representation.
-- Preserves the source model associated with each detection.
-
-### 4. Multi-Object Tracking
-
-- **Tracking Algorithm:** ByteTrack.
-- Maintains persistent track IDs across consecutive frames.
-- Tracks people and vehicles using selected COCO classes.
-- Maintains track histories and object trajectories.
-- Visualizes object movement through trajectory overlays.
-
-### 5. Vehicle–License Plate Association
-
-A geometric association mechanism connects independently detected license plates with tracked vehicles.
-
-- Identifies candidate vehicle bounding boxes.
-- Checks whether the plate's center lies within a vehicle bounding box.
-- Associates the plate with the corresponding vehicle track when a match is found.
-- Preserves association metadata for downstream processing.
-
-### 6. Video Analytics and Export
-
-The current pipeline generates:
-
-- Annotated MP4 videos with detection and tracking visualizations.
-- Frame-level JSONL records containing detections and tracking information.
-- CSV files containing detection-level information.
-- JSON summaries containing track statistics, class counts and processing performance.
-
----
-
-## System Architecture
-
-The platform follows a modular, eight-layer architecture.
-
-| Layer | Component | Responsibilities |
-|---|---|---|
-| 1 | Input and Video Ingestion | Video uploads, camera registry and analysis sessions |
-| 2 | Video Processing | Frame extraction, timestamps and preprocessing |
-| 3 | AI Perception | YOLO26, specialized detectors and detection aggregation |
-| 4 | Spatial and Temporal Intelligence | Object tracking, trajectory analysis, virtual fencing and intrusion detection |
-| 5 | Event and Anomaly Intelligence | Rule-based event detection and behavioural anomaly analysis |
-| 6 | Alert Management | Event classification, severity assignment and alert handling |
-| 7 | Storage and Evidence Management | Structured records, video storage and event evidence |
-| 8 | Application and Dashboard | APIs, video monitoring, analytics and security dashboard |
-
-### Planned Processing Pipeline
+The application uses a hybrid cloud/local-GPU deployment. The web application, API, database and media storage are hosted in the cloud. The owner's Windows laptop runs the GPU worker and performs AI inference locally when it is switched on.
 
 ```text
-                 CCTV Video Input
-                        |
-                        v
-                Video Ingestion
-                        |
-                        v
-                 Frame Extraction
-                        |
-                        v
-              Image Preprocessing
-                        |
-                        v
-              Multi-Model Detection
-                 /           \
-                v             v
-          YOLO26 COCO     License Plate
-           Detector         Detector
-                \             /
-                 v           v
-                Detection Aggregation
-                        |
-                        v
-                 ByteTrack Tracking
-                        |
-                        v
-             Vehicle-Plate Association
-                        |
-                        v
-              Spatial and Temporal
-                   Analysis
-                        |
-                        v
-               Event Intelligence
-                        |
-                        v
-                Alert Management
-                        |
-                        v
-              Database and Evidence
-                        |
-                        v
-                 Web Dashboard
+Operator
+   |
+   v
+Vercel - React dashboard
+   |
+   v
+Render - FastAPI backend and job coordination
+   |                         |
+   v                         v
+Neon - PostgreSQL        Cloudinary - videos and evidence
+   ^                         ^
+   |                         |
+   +------ HTTPS results ----+
+              ^
+              |
+Windows laptop - local GPU worker (worker.py)
+   |-- YOLO26 object detector
+   |-- License-plate detector + PaddleOCR
+   |-- Face detector
+   |-- Binary video classifier
+   |-- VideoMAE 14-class classifier
+   |-- Tracking, spatial/temporal analysis, events and alerts
 ```
 
----
+**Responsibilities**
 
-## Technology Stack
-
-| Category | Technologies |
+| Component | Responsibility |
 |---|---|
-| Programming Language | Python |
-| Object Detection | Ultralytics YOLO26 |
-| Object Tracking | ByteTrack |
-| Computer Vision | OpenCV |
-| Deep Learning | PyTorch |
-| Video Processing | OpenCV, FFmpeg |
-| Data Processing | NumPy, Pandas |
-| Backend (Planned) | FastAPI, Node.js, Express |
-| Frontend (Planned) | React |
-| Database (Planned) | PostgreSQL |
-| Containerization (Planned) | Docker |
+| Vercel | Hosts the React dashboard. |
+| Render | Runs FastAPI, authentication, upload/job APIs, progress updates and database coordination. |
+| Neon | Hosts PostgreSQL records: cameras, zones, analysis runs, detections, tracks, events, alerts and progress. |
+| Cloudinary | Stores uploaded videos, annotated videos, snapshots and evidence media. |
+| Local GPU worker | Runs `border-ai-engine/worker.py`, loads the models and processes queued videos using the laptop GPU. |
+| Hugging Face (optional) | Private distribution/storage for model files; it is not the inference host in this architecture. |
 
-**YOLO implementation reference:** [Ultralytics GitHub Repository](https://github.com/ultralytics/ultralytics)
+The worker connects outbound to the deployed Render API over HTTPS. It does not connect directly to Neon. If the laptop or worker is offline, jobs remain queued until the worker is available. The laptop must remain powered on, connected to the internet and awake while processing.
 
----
+## 2. AI models
 
-## Project Structure
+The project uses five primary model checkpoints:
 
-```text
-border-surveillance/
-│
-└── border-ai-engine/
-    │
-    ├── multi_model_tracking.py
-    ├── multi_model_video.py
-    │
-    ├── models/
-    │   ├── general_detector/
-    │   │   └── README.md
-    │   │
-    │   └── license_plate_detector/
-    │       └── README.md
-    │
-    ├── plate_yolo26n_final_weights/
-    │   └── pretrained/
-    │
-    ├── runs/                  # Generated outputs (ignored)
-    │
-    ├── test_videos/
-    │   └── nighttime.mp4
-    │
-    ├── documentation.docx
-    ├── requirements.txt
-    └── README.md
-```
+| Model file | Framework | Purpose |
+|---|---|---|
+| `yolo26n.pt` | Ultralytics / PyTorch | General object detection using the 80 COCO classes. |
+| `plate_best.pt` | Ultralytics / PyTorch | Custom license-plate localization. OCR is handled separately. |
+| `best_face_detection.pt` | Ultralytics / PyTorch | Face detection only; it does not identify a person's identity. |
+| `best_model.keras` | TensorFlow / Keras | Binary video screening: `NORMAL` or `SUSPICIOUS`. |
+| `model.safetensors` + `config.json` | Transformers / PyTorch | VideoMAE classification into the 14 configured UCF-Crime categories. |
 
-*Model checkpoints and generated training/inference artifacts are intentionally excluded from version control.*
+### Model directory
 
----
-
-## Installation and Setup
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/<your-username>/<your-repository>.git
-
-cd border-surveillance/border-ai-engine
-```
-
-### 2. Create a Virtual Environment
-
-```bash
-python -m venv .venv
-```
-
-Activate the environment:
-
-**Windows:**
-
-```bash
-.venv\Scripts\activate
-```
-
-**Linux / macOS:**
-
-```bash
-source .venv/bin/activate
-```
-
-### 3. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-Ensure that PyTorch is installed with a compatible CUDA configuration if GPU acceleration is required.
-
-### 4. Configure Model Weights
-
-The proprietary model checkpoints are not distributed through this repository.
-
-Obtain the authorized model weights separately and place them in the following locations:
+The current engine configuration expects the following repository-relative layout:
 
 ```text
 models/
-│
-├── general_detector/
-│   └── yolo26n.pt
-│
-└── license_plate_detector/
-    └── plate_best.pt
+├── general_detector/yolo26n.pt
+├── license_plate_detector/plate_best.pt
+├── face_detector/best_face_detection.pt
+├── binary_classifier/best_model.keras
+└── anomaly_detector/
+    ├── model.safetensors
+    └── config.json
 ```
 
-Refer to the README files inside the respective model directories for model-specific information.
+Model weights are private assets and must not be committed to GitHub. The current `model_loader.py` expects the model files locally; it does not automatically download them from Hugging Face. If Hugging Face is used for distribution, download the required files to the paths above before starting the worker. Keep the VideoMAE `config.json` with its checkpoint.
 
-### 5. Configure Test Videos
+The binary classifier samples 16 frames and predicts `NORMAL` or `SUSPICIOUS`. VideoMAE runs only when Stage 1 predicts `SUSPICIOUS` and predicts one of these 14 configured labels: Arson, Burglary, Vandalism, Explosion, NormalVideos, Abuse, Robbery, Arrest, RoadAccidents, Shooting, Stealing, Shoplifting, Assault and Fighting. VideoMAE currently produces a video-level result; it does not localize the exact crime frame.
 
-Place the CCTV footage you want to process inside:
+PaddleOCR provides license-plate text recognition and uses its own pretrained OCR assets/cache. The ResNet50 ImageNet feature extractor used by the Keras binary classifier also requires its pretrained weights to be available in the Keras cache or downloadable on first use.
+
+### Detection class catalog
+
+| Global IDs | Source | Classes |
+|---|---|---:|
+| `0–79` | YOLO26 COCO | 80 |
+| `80` | License-plate detector | 1 (`license_plate`) |
+| `81` | Face detector | 1 (`face`) |
+
+This produces 82 selectable classes for zone configuration.
+
+## 3. Processing workflow
+
+1. An operator signs in to the React dashboard, selects a registered camera and uploads a video.
+2. Render/FastAPI creates an analysis run and records its selected camera, calibration and zone-configuration versions.
+3. The source video is stored in Cloudinary; the run is queued in Neon through the backend.
+4. The local worker polls Render, sends heartbeats and claims an available job.
+5. The worker downloads the source video, processes it using the local models and existing video pipeline, then sends progress and results to FastAPI.
+6. FastAPI persists detections, tracks, occupancy, events, alerts and anomaly assessments in Neon. Generated media and evidence are stored in Cloudinary.
+7. The dashboard reads the analysis status and results from the backend. Videos and images are previewed in the browser through the media endpoint.
+
+The worker loads models once at startup and reuses them across jobs. VideoMAE runs only when the binary classifier flags a video as suspicious. The current frame pipeline uses `VIDEO_STRIDE = 1`.
+
+## 4. Surveillance features
+
+- **Object detection and tracking:** YOLO26 with ByteTrack across the 80 COCO classes.
+- **ANPR:** custom plate localization, vehicle/plate association and PaddleOCR text extraction.
+- **Face detection:** face bounding boxes; no face recognition or identity matching.
+- **Camera and zones:** multiple polygon zones per camera, configured through the dashboard.
+- **Intrusion detection:** entry, exit and presence rules for restricted and monitored zones.
+- **Temporal analysis:** per-track movement, trajectory, speed, direction changes and stationary duration.
+- **Loitering:** restricted/monitored-zone dwell and unusual vehicle-stop events.
+- **Crowd analysis:** unique tracked-person counts and sustained crowd-buildup events.
+- **Vehicle presence:** zone occupancy, vehicle class/count, dwell, stationary status and ANPR association.
+- **Anomaly classification:** binary screening followed by 14-class VideoMAE classification when suspicious.
+- **Events and alerts:** detailed cause, camera, zone, video-relative time, frame, track/class information, OCR data and available evidence. Related observations are grouped to reduce duplicate alerts.
+- **Processing timeline:** queued, running, completed, skipped and failed processing stages are persisted and shown in the dashboard.
+
+### Zone behaviour
+
+| Zone type | Intrusion/loitering rules | Crowd analytics | Vehicle analytics | Red object overlay |
+|---|---|---|---|---|
+| `restricted` | Yes | Yes | Yes | Yes |
+| `monitored` | Yes | Yes | Yes | No |
+| `permitted` | No | Yes | Yes | No |
+
+Analytics also depend on each zone's selected classes. Crowd analysis needs person class `0`. Vehicle analysis uses COCO IDs `2`, `3`, `5`, `7` and/or the relevant plate class `80`.
+
+Speeds and distances from temporal analysis are measured in pixels and pixels/second, not metres or km/h. Crowd density is an image-area proxy, not people per square metre.
+
+## 5. Repository structure
 
 ```text
-test_videos/
+border-surveillance/
+├── frontend/                 # React + TypeScript + Vite dashboard
+├── backend/                  # FastAPI, SQLAlchemy, Alembic and API routes
+├── border-ai-engine/         # GPU worker and AI/video intelligence modules
+├── models/                   # Local model weights (not committed)
+├── camera_configs/           # Legacy/local camera and zone JSON compatibility
+├── runs/                     # Local generated processing outputs
+├── test_videos/              # Local sample videos (not committed)
+├── .env                      # Local secrets (not committed)
+├── .env.example              # Safe environment-variable template
+└── README.md
 ```
 
-Update the video path in the relevant pipeline configuration before execution.
+## 6. Cloud deployment configuration
 
-### 6. Run the Tracking Pipeline
+The deployed services are configured independently:
+
+| Platform | Configure |
+|---|---|
+| Vercel | Set the frontend root to `frontend`, build with `npm run build`, output `dist`, and configure the API/health rewrites to the Render service. |
+| Render | Deploy the FastAPI application from `backend`. Configure its environment variables and `/health` health-check path. |
+| Neon | Provide PostgreSQL runtime and migration connection URLs to the backend. Apply schema changes using Alembic. |
+| Cloudinary | Configure credentials for the backend and the trusted worker, which uploads generated videos and evidence. |
+
+### Important environment variables
+
+Set secrets in the Render service's private environment settings and in the laptop's repository-root `.env` as appropriate. Use `.env.example` for variable names and placeholders; never commit real values.
+
+**Render backend:**
+
+- `DATABASE_URL` — Neon runtime connection URL.
+- `DATABASE_MIGRATION_URL` — migration-capable Neon connection URL.
+- `DB_TARGET=host` — use the host/cloud database configuration.
+- `API_INTERNAL_KEY` — secret used to authenticate the trusted worker.
+- `API_CORS_ORIGINS` — allowed frontend origin(s).
+- `AUTH_SESSION_SECRET` — session-signing secret.
+- `AUTH_USER_1` / `AUTH_PASSWORD_1` — configured operator login; add additional supported accounts as required.
+- `AUTH_COOKIE_SECURE=true` — secure cookie setting for HTTPS.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — media-storage credentials.
+
+**Laptop worker:**
+
+- `BORDER_API_BASE_URL=https://<your-render-service>.onrender.com` — public Render API URL; do not use the local Docker hostname in cloud-connected worker mode.
+- `API_INTERNAL_KEY` — must match the trusted worker key configured on Render.
+- `BORDER_WORKER_ID` / `BORDER_WORKER_NAME` — optional worker identity settings.
+- `BORDER_WORKER_API_TIMEOUT_SECONDS` — worker API timeout.
+- `BORDER_DB_SYNC_ENABLED=true` — enable database synchronization through FastAPI.
+- `BORDER_DB_SYNC_BATCH_FRAMES=25` — frame batch size.
+- `BORDER_DB_SYNC_TIMEOUT_SECONDS=30` — database-sync API timeout.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — worker media-upload credentials.
+
+The local worker reads the repository-root `.env`. Environment variables supplied by the process/container take precedence over values loaded from the file. Never put `API_INTERNAL_KEY`, database credentials or Cloudinary secrets in `VITE_*` variables or frontend source code. Rotate any credential that has been exposed.
+
+## 7. Camera and zone management
+
+Camera registration and zone configuration are performed in **Cameras & Zones** in the React dashboard:
+
+1. Register a camera with its unique camera key, name and location.
+2. Add/select a calibration frame and save its dimensions and calibration metadata.
+3. Draw one or more polygons on the frame.
+4. Select a zone type: `restricted`, `monitored` or `permitted`.
+5. Select detection classes for each zone (all classes, COCO, plate, face or individual classes).
+6. Save the camera, calibration asset and versioned zone configuration to the backend/PostgreSQL.
+
+The analysis run is pinned to the selected camera and zone/calibration versions when the upload is created. Later edits should not silently change the configuration of an already queued run.
+
+The legacy `camera_registry.py`, `zone_manager.py` and `camera_zone_editor.py` remain available for local/manual compatibility. Dashboard uploads use the configuration returned by the backend; they should not require a terminal synchronization script.
+
+## 8. Run the local GPU worker with Docker
+
+**Recommended:** Docker keeps the existing Linux/CUDA/Python worker environment consistent. The cloud frontend, backend and database remain deployed; Docker is only used on the laptop to run local inference.
+
+### Prerequisites
+
+- Windows 10/11, WSL2 and Docker Desktop.
+- NVIDIA driver and Docker GPU support.
+- Repository mounted at `/workspace` in the worker container.
+- All five model files in the expected `models/` paths.
+- Repository-root `.env` containing the Render API URL, worker key and Cloudinary credentials.
+
+### Start the existing container
+
+Open PowerShell:
+
+```powershell
+docker start -ai border-surveillance-dev
+```
+
+Inside the container:
 
 ```bash
-python multi_model_tracking.py
+cd /workspace
+python -m pip install -r border-ai-engine/requirements-cloudinary.txt
+python -c "import torch; print('CUDA:', torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+cd /workspace/border-ai-engine
+python worker.py
 ```
 
-The pipeline processes the input video and generates annotated video, detection records, tracking information and summary statistics.
+The worker should print its worker ID/device, load the detection and anomaly components, initialize OCR, send a heartbeat and wait for jobs. VideoMAE is loaded when Stage 1 identifies a suspicious video.
 
----
+If the existing container is unavailable, create a compatible GPU container using the previously used image:
 
-## Output Files
+```powershell
+docker run --name border-surveillance-dev `
+  -it `
+  --gpus all `
+  --ipc=host `
+  -v "D:\border-surveillance project:/workspace" `
+  -w /workspace `
+  pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime `
+  bash
+```
 
-The processing pipeline generates the following artifacts inside the `runs/` directory:
+A newly created base container does not contain all project dependencies. Install the complete, previously validated worker dependency lock before running `worker.py`. `requirements-cloudinary.txt` is an additional Cloudinary dependency file, not a complete worker requirements file.
 
-| Output | Description |
-|---|---|
-| Annotated MP4 | Video containing detection bounding boxes, track IDs and trajectories |
-| JSONL | Frame-level detection and tracking records |
-| CSV | Structured detection-level data |
-| Track Summary JSON | Track statistics, class counts and processing metrics |
+### Stop the worker
 
-These outputs are generated locally and excluded from GitHub to keep the repository focused on source code and documentation.
+Use `Ctrl+C` in the worker terminal to request a graceful shutdown. Avoid force-stopping the container while a video is being processed. Exit the container shell with `exit` when finished. Start it again later with `docker start -ai border-surveillance-dev`.
 
----
+## 9. Run the local GPU worker without Docker
 
-## Development Roadmap
+This is an alternative for running inference directly on Windows. Docker is recommended because the existing CUDA worker environment was developed and used there. Native Windows dependency compatibility must be maintained separately.
 
-The platform is under active development. The following components represent the planned extensions to the existing implementation.
+### Prerequisites
 
-- [x] General object detection using YOLO26 COCO.
-- [x] Custom license plate detection using YOLO26.
-- [x] Integrated multi-model video processing.
-- [x] ByteTrack-based object tracking.
-- [x] Vehicle–license plate association.
-- [x] Trajectory visualization and structured output generation.
-- [ ] Camera registry and persistent camera configuration.
-- [ ] Polygon-based virtual fencing and zone management.
-- [ ] Restricted-zone entry and exit detection.
-- [ ] Temporal analysis, dwell-time calculation and loitering detection.
-- [ ] Optical character recognition (OCR) for automatic number plate recognition.
-- [ ] Face detection integration.
-- [ ] Crowd analysis and behavioural anomaly detection.
-- [ ] Rule-based event classification and alert management.
-- [ ] PostgreSQL integration and evidence management.
-- [ ] FastAPI AI service and background video-processing worker.
-- [ ] React-based surveillance dashboard.
-- [ ] Docker-based deployment and system integration.
+- 64-bit Python 3.12.
+- NVIDIA driver and a compatible CUDA-enabled PyTorch build.
+- Compatible TensorFlow CPU configuration, Ultralytics, OpenCV, Transformers, PaddleOCR/PaddlePaddle and Cloudinary dependencies.
+- All five models in the local `models/` directory.
+- Repository-root `.env` with the deployed Render URL and worker credentials.
 
----
+### Create a virtual environment
 
-## Design Principles
+From PowerShell at the repository root:
 
-The platform is being developed around the following principles:
+```powershell
+py -3.12 -m venv .venv-worker
+.\.venv-worker\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
 
-**Modularity:** Each detection, tracking and intelligence component operates as an independent module with clearly defined interfaces.
+Install the full, validated Windows worker dependency lock if available. The current `requirements-cloudinary.txt` alone is not sufficient to install the AI environment. Keep Windows and Linux dependency locks separate because their wheels and CUDA packages can differ.
 
-**Extensibility:** New specialized detection models and analytical components can be integrated without redesigning the entire pipeline.
+Check the GPU and required imports:
 
-**Scalability:** The architecture separates AI processing, backend services, data persistence and frontend functionality.
+```powershell
+python -c "import torch; print('CUDA:', torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+python -c "from ultralytics import YOLO; from paddleocr import TextRecognition; from transformers import VideoMAEForVideoClassification; print('Worker imports OK')"
+```
 
-**Data Consistency:** Shared video, camera, frame, timestamp and tracking identifiers maintain consistency across the processing pipeline.
+Start the worker:
 
-**Responsible Event Classification:** Object detection confidence is not treated as threat confidence. Security events are determined through spatial analysis, temporal patterns, configurable rules and human review.
+```powershell
+python border-ai-engine\worker.py
+```
 
----
+The worker uses local model files and connects to the deployed Render API. Stop it with `Ctrl+C` after the current job completes.
 
-## Model Weights and Intellectual Property
+## 10. Operations and troubleshooting
 
-Model checkpoints (`.pt` files), proprietary trained weights and training artifacts are intentionally excluded from this repository.
+- **Worker appears offline:** power on the laptop, ensure it has internet access, start Docker or activate the native environment, and run `worker.py`.
+- **DNS error for `border-surveillance-api`:** this is a local Docker hostname. When the worker connects to the deployed backend, set `BORDER_API_BASE_URL` to the Render HTTPS URL.
+- **HTTP 401 or missing API key:** check that `API_INTERNAL_KEY` is present in the worker's root `.env` and matches the trusted worker key on Render.
+- **CUDA unavailable:** verify NVIDIA drivers, Docker `--gpus all`, and `torch.cuda.is_available()` inside the exact worker environment. The worker intentionally keeps TensorFlow on CPU while PyTorch/YOLO can use CUDA.
+- **Model not found:** confirm filenames and paths under `models/`, including `config.json` beside `model.safetensors`.
+- **Video remains queued:** confirm the worker heartbeat is current and the selected camera/configuration is available.
+- **Media preview fails:** check the Cloudinary asset, its database metadata and the backend media endpoint. Browser codec support varies; MP4/H.264 is generally the safest playback format.
 
-The repository contains documentation describing the required models, their responsibilities and their expected locations.
+## 11. Security and implementation notes
 
-Authorized model checkpoints must be obtained separately before running the detection pipeline.
+- Keep the GitHub repository private unless all source code and configuration are approved for public release.
+- Never commit model weights, `.env`, worker/API keys, database URLs, Cloudinary secrets, database backups, real CCTV videos or private camera URLs.
+- Commit `.env.example` with placeholders only. Add actual model files to local storage or a private model repository, not Git.
+- The browser must never receive the worker's internal API key, database credentials or Cloudinary API secret.
+- Keep Cloudinary media private and serve it through authorized backend access or short-lived signed URLs.
+- The worker makes outbound HTTPS calls; do not expose its local worker port publicly.
+- Start with one worker and one video at a time. GPU memory and system RAM limit concurrency.
+- Prevent Windows sleep and keep the laptop plugged in while processing.
+- Face detection is not face recognition. VideoMAE classification is video-level, not frame-localized. Temporal speed is measured in pixels/second, not physical units.
+- The current workflow processes uploaded videos. Continuous RTSP ingestion, automatic reconnection and always-on multi-camera stream processing are separate future capabilities.
 
----
+## License and ownership
 
-## Future Vision
-
-The long-term objective is to develop a unified Border Surveillance Intelligence Platform capable of processing multiple CCTV sources, detecting and tracking objects, analysing movement patterns, identifying configured security events and providing actionable information through a centralized dashboard.
-
-By combining specialized computer vision models with spatial intelligence, temporal analytics and event-driven processing, the platform aims to reduce dependence on continuous manual video monitoring and support more informed surveillance operations.
-
----
-
-**Project Status:** Active Development
-
-**Primary Focus:** AI-Based Border Surveillance and Intelligent Video Analytics
+Add the project's applicable license, contributor information and contact details before making the repository public. Do not publish proprietary model weights, secrets or private surveillance footage.
